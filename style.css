@@ -323,7 +323,21 @@ ul + .tukang, ul + .kemajuan { margin-top: 16px; }
 .tanya { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.4; }
 section > .tanya + button { margin-top: 14px; }
 
-.nama-rumah { display: grid; grid-template-columns: 1fr 1fr; }
+.formulir-nama { display: grid; gap: 10px; }
+.formulir-nama label { font-weight: 700; }
+.formulir-nama p { margin: 0; }
+#nama-rumah {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 14px;
+  border: 2px solid #d9c9a3;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 1.05rem; /* di bawah 16 px, iPhone memperbesar layar sendiri */
+}
+#nama-rumah:focus { outline: 3px solid var(--toska); outline-offset: 1px; }
 .kotak .tombol-teks + .tombol-teks { display: block; }
 
 .soal { padding: 16px; border-radius: 16px; background: #fdeec4; outline: none; }

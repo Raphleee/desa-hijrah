@@ -55,16 +55,24 @@ Aturan penulisan:
 - Data yang salah dilewati, dan alasannya tampil di popup terkait. Desa tetap terbuka.
 - `musimAktif` disiapkan untuk versi 2 dan belum berpengaruh.
 
-## Kampung Tetangga (server di laptop)
+## Tamu dan warga
 
-Rumah pengunjung lain disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tambahan.
+- Tamu bisa berkeliling, menonton cerita, menjawab sapaan, dan melihat rumah warga.
+- Kegiatan, bahan bangunan, salam, dan rumah hanya untuk warga. Mendaftar gratis di Balai Warga, tanpa syarat subscribe.
+- Tiap blok berisi 12 rumah. Blok pertama Zaitun, lalu Kurma, Delima, dan seterusnya (urutannya di `js/pilihan.js`). Blok dan nomor dipilihkan.
+- Nama rumah diketik sendiri dan langsung tampil. `server/saringan.mjs` menolak kata kasar, link, dan nomor telepon, tetapi tidak sempurna.
+- Untuk mengganti nama yang tidak pantas atau menghapus rumah, klik dua kali `server/kelola-warga.cmd`.
+
+## Perumahan Warga (server di laptop)
+
+Rumah warga disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tambahan.
 
 1. Klik dua kali `server/mulai-server.cmd`. Biarkan jendelanya terbuka.
 2. Buka `http://localhost:8130`.
 
-- Laptop mati, tidur, atau jendela ditutup: kampung tertulis "sedang istirahat". Desa sendiri tetap jalan kalau webnya ada di GitHub Pages.
+- Laptop mati, tidur, atau jendela ditutup: perumahan dan pendaftaran tertulis "sedang istirahat". Warga yang sudah terdaftar tetap bisa melakukan kegiatan kalau webnya ada di GitHub Pages.
 - Data ada di `server/data-kampung/`. Salin folder ini saat server mati sebagai cadangan. Jangan diunggah ke GitHub.
-- Yang disimpan: nama rumah pilihan, bentuk rumah, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
+- Yang disimpan: nama rumah yang diketik, bentuk rumah, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
 - Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
 - Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
 ## Wajib sebelum publikasi
@@ -92,7 +100,9 @@ Rumah pengunjung lain disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa 
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
 | `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
 | `js/progres.js` | Simpan, baca, dan reset progres |
-| `js/tetangga.js` | Penghubung ke server Kampung Tetangga |
-| `server/server.mjs` | Server kampung, dijalankan di laptop admin |
+| `js/tetangga.js` | Penghubung ke server Perumahan Warga |
+| `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
+| `server/saringan.mjs` | Pemeriksa nama rumah |
+| `server/kelola-warga.mjs` | Alat admin: ganti nama atau hapus rumah |
 
-Progres disimpan di perangkat pengunjung. Hanya yang memilih ikut Kampung Tetangga yang mengirim bentuk rumahnya ke server. Tidak ada login, pelacakan, iklan, atau suara otomatis.
+Progres disimpan di perangkat pengunjung. Hanya warga terdaftar yang mengirim nama dan bentuk rumahnya ke server. Tidak ada login, pelacakan, iklan, atau suara otomatis.
