@@ -48,7 +48,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     new THREE.MeshBasicMaterial({ color: '#fff3c9', transparent: true, opacity: 0.9, depthWrite: false }),
   );
   penanda.visible = false;
-  scene.add(langit, matahari, desa.grup, tokoh.grup, penanda);
+  // Panah di atas kepala, hanya tampil saat tokoh tertutup bangunan. Selalu tembus pandang.
+  const panah = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 0.75, 4).rotateX(Math.PI),
+    new THREE.MeshBasicMaterial({ color: '#ffd27a', depthTest: false, depthWrite: false, transparent: true }),
+  );
+  panah.renderOrder = 10;
+  panah.visible = false;
+  scene.add(langit, matahari, desa.grup, tokoh.grup, penanda, panah);
 
   const kamera = new THREE.PerspectiveCamera(42, 1, 1, 340);
 
@@ -385,35 +392,83 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
   };
   const ditekan = new Set();
+  const tuas = { jari: null, x: 0, y: 0 }; // analog di layar sentuh, nilai -1 sampai 1
+
+  // Pengguna mulai mengemudikan tokoh sendiri: batalkan semua gerak otomatis.
+  function mulaiKemudi() {
+    berhentiJalan();
+    turKe += 1;
+    ikuti = true;
+    terbang = null;
+    if (pandangJauh) {
+      pandangJauh = false;
+      terbangKe(sudutTokoh(), 900);
+    }
+  }
+
+  const analog = document.getElementById('analog');
+  const kenop = analog?.firstElementChild;
+
+  function lepasTuas() {
+    tuas.jari = null;
+    tuas.x = 0;
+    tuas.y = 0;
+    if (kenop) kenop.style.transform = '';
+  }
+
+  function geserTuas(e) {
+    const k = analog.getBoundingClientRect();
+    const jari = k.width * 0.34; // sejauh ini kenop bisa ditarik dari tengah
+    let x = (e.clientX - k.left - k.width / 2) / jari;
+    let y = (e.clientY - k.top - k.height / 2) / jari;
+    const jauh = Math.hypot(x, y);
+    if (jauh > 1) {
+      x /= jauh;
+      y /= jauh;
+    }
+    kenop.style.transform = `translate(${(x * jari).toFixed(1)}px, ${(y * jari).toFixed(1)}px)`;
+    // Dekat tengah dianggap diam supaya jari yang bergetar tidak menggerakkan tokoh.
+    const diam = jauh < 0.18;
+    tuas.x = diam ? 0 : x;
+    tuas.y = diam ? 0 : y;
+  }
+
+  if (analog) {
+    analog.addEventListener('pointerdown', (e) => {
+      if (tuas.jari !== null || !kontrol.enabled) return;
+      e.preventDefault();
+      mulaiKemudi();
+      tuas.jari = e.pointerId;
+      analog.setPointerCapture(e.pointerId);
+      geserTuas(e);
+    });
+    analog.addEventListener('pointermove', (e) => { if (e.pointerId === tuas.jari) geserTuas(e); });
+    for (const nama of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      analog.addEventListener(nama, (e) => { if (e.pointerId === tuas.jari) lepasTuas(); });
+    }
+    analog.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   window.addEventListener('keydown', (e) => {
     if (!TOMBOL_ARAH[e.code] || !kontrol.enabled || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.body.classList.contains('mode-daftar')) return;
     e.preventDefault();
-    if (!ditekan.size) {
-      berhentiJalan();
-      turKe += 1;
-      ikuti = true;
-      terbang = null;
-      if (pandangJauh) {
-        pandangJauh = false;
-        terbangKe(sudutTokoh(), 900);
-      }
-    }
+    if (!ditekan.size) mulaiKemudi();
     ditekan.add(e.code);
   });
   window.addEventListener('keyup', (e) => ditekan.delete(e.code));
-  window.addEventListener('blur', () => ditekan.clear());
+  window.addEventListener('blur', () => { ditekan.clear(); lepasTuas(); });
 
-  function arahDariTombol() {
-    let kanan = 0;
-    let depan = 0;
+  function arahKemudi() {
+    let kanan = tuas.x;
+    let depan = -tuas.y;
     for (const kode of ditekan) {
       kanan += TOMBOL_ARAH[kode][0];
       depan += TOMBOL_ARAH[kode][1];
     }
-    const panjang = Math.hypot(kanan, depan);
-    if (!panjang) return null;
+    // Analog yang ditarik sedikit membuat tokoh berjalan pelan.
+    const panjang = Math.max(1, Math.hypot(kanan, depan));
+    if (!kanan && !depan) return null;
     // "Atas" selalu berarti menjauh dari kamera.
     const s = Math.atan2(kamera.position.x - kontrol.target.x, kamera.position.z - kontrol.target.z);
     return {
@@ -425,6 +480,17 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   /* ---------- Ketukan: dibedakan dari geseran ---------- */
 
   const pelacak = new THREE.Raycaster();
+  const pengintip = new THREE.Raycaster();
+  const kepala = new THREE.Vector3();
+
+  function perbaruiPanah() {
+    const { x, z } = tokoh.grup.position;
+    kepala.set(x, 1.2, z);
+    pengintip.set(kamera.position, kepala.clone().sub(kamera.position).normalize());
+    pengintip.far = kamera.position.distanceTo(kepala) - 0.8;
+    panah.visible = kontrol.enabled && pengintip.intersectObjects(desa.sasaran, false).length > 0;
+    panah.position.set(x, 2.6, z);
+  }
   const lantai = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const titikTanah = new THREE.Vector3();
   let tekan = null;
@@ -511,7 +577,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const dt = Math.min(0.1, (waktu - lalu) / 1000);
     lalu = waktu;
 
-    if (kontrol.enabled) tokoh.arahkan(arahDariTombol());
+    if (kontrol.enabled) tokoh.arahkan(arahKemudi());
+    if (tuas.jari !== null) ikuti = true; // jari lain boleh menggeser, kamera tetap kembali
     const berjalan = tokoh.majukan(dt);
     if (berjalan) mintaGambar();
     majukanTugas(dt);
@@ -537,6 +604,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     }
     if (!perluGambar) return;
     perluGambar = false;
+    perbaruiPanah();
     renderer.render(scene, kamera);
     perbaruiLabel();
   }
@@ -577,6 +645,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     dekati(id, langsung = false) {
       kontrol.enabled = false;
       ditekan.clear();
+      lepasTuas();
       berhentiJalan();
       if (id === 'tokoh') tokoh.hadapKe(SUDUT.tokoh.arah);
       if (langsung) {

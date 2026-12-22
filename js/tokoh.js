@@ -251,7 +251,7 @@ export function buatTokoh(rintangan) {
       return jalur.at(-1) ?? { x: grup.position.x, z: grup.position.z };
     },
 
-    // Untuk papan ketik: arah berupa vektor sepanjang 1, atau null.
+    // Untuk papan ketik dan analog: vektor sepanjang 0 sampai 1, atau null.
     arahkan(arah) {
       if (arah) {
         jalur = [];

@@ -527,7 +527,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           return [
             el('p', { kelas: 'tanya' }, 'Kampung sedang istirahat (maintenance)'),
             el('p', { kelas: 'pengantar' }, 'Rumah para tetangga belum bisa dilihat sekarang. Desa, kebun, dan rumahmu sendiri tetap bisa dimainkan.'),
-            el('button', { type: 'button', kelas: 'utama', klik: () => muatKampung() }, 'Coba lagi'),
+            el('button', { type: 'button', kelas: 'utama', klik: () => { tetangga.tandaiMemuat(); gambar(); muatKampung(); } }, 'Coba lagi'),
+            el('p', { kelas: 'keterangan' }, tetangga.sebab),
           ];
         }
         return [

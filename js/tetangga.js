@@ -9,6 +9,7 @@ export function buatTetangga(alamat) {
   let data = null;
   let terkirim = '';
   let urutan = 0;
+  let sebab = ''; // alasan singkat saat kampung tidak bisa dibuka
 
   try {
     kunci = localStorage.getItem(KUNCI);
@@ -32,11 +33,29 @@ export function buatTetangga(alamat) {
       headers: kepala,
       body: isi && JSON.stringify(isi),
       credentials: 'omit',
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(15000), // jaringan seluler bisa lambat
     });
     const hasil = await jawaban.json();
     if (!jawaban.ok) throw Object.assign(new Error(hasil.galat), { kode: jawaban.status });
     return hasil;
+  }
+
+  // Melihat kampung aman diulang, jadi sambungan yang putus dicoba sekali lagi.
+  async function lihat(jalur) {
+    try {
+      return await minta('GET', jalur);
+    } catch (galat) {
+      if (galat.kode) throw galat;
+      await new Promise((r) => { setTimeout(r, 1500); });
+      return minta('GET', jalur);
+    }
+  }
+
+  function jelaskan(galat) {
+    if (navigator.onLine === false) return 'Perangkatmu sedang tidak tersambung ke internet.';
+    if (galat.name === 'TimeoutError') return 'Server terlalu lama menjawab.';
+    if (galat.kode) return `Server menjawab dengan kode ${galat.kode}.`;
+    return galat instanceof SyntaxError ? 'Jawaban server tidak dikenal.' : 'Server tidak bisa dijangkau dari jaringanmu.';
   }
 
   // Rumah sudah tidak ada di server, misalnya lama tidak dibuka.
@@ -47,19 +66,22 @@ export function buatTetangga(alamat) {
   return {
     get status() { return status; },
     get data() { return data; },
+    get sebab() { return sebab; },
+    tandaiMemuat() { status = 'memuat'; },
     get aku() { return data?.aku ?? null; },
 
     async muat(kampung) {
       const nomor = ++urutan;
       try {
-        const hasil = await minta('GET', `kampung${kampung ? `?k=${kampung}` : ''}`);
+        const hasil = await lihat(`kampung${kampung ? `?k=${kampung}` : ''}`);
         if (nomor !== urutan) return;
         if (!Array.isArray(hasil.rumah)) throw new Error('jawaban tidak dikenal');
         if (kunci && !hasil.aku) simpanKunci(null);
         data = hasil;
         status = 'buka';
-      } catch {
+      } catch (galat) {
         if (nomor !== urutan) return;
+        sebab = jelaskan(galat);
         data = null;
         status = 'istirahat';
       }
