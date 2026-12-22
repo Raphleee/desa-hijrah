@@ -1,0 +1,98 @@
+# Desa Hijrah · Quran Bercerita
+
+Web desa 3D low-poly: "Satu kebaikan, desa makin bercahaya."
+HTML, CSS, JavaScript murni, dan Three.js 0.188.0 (tersimpan di `lib/`, jangan diperbarui sembarangan).
+
+## Menjalankan di laptop
+
+Halaman tidak bisa dibuka dengan klik dua kali `index.html`. Jalankan server lokal dari folder ini:
+
+```powershell
+python -m http.server 8000
+```
+
+Lalu buka `http://localhost:8000`. Tekan `Ctrl+C` di terminal untuk berhenti.
+Untuk mencoba di HP pada Wi-Fi yang sama, cari "IPv4 Address" lewat `ipconfig`, lalu buka `http://ANGKA-ITU:8000`.
+
+## Mengubah isi
+
+Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
+
+**Menambah video** (`data/video.json`). Hanya link `https` dari youtube.com atau youtu.be yang diterima.
+
+```json
+{ "id": "v8", "judul": "Judul video", "youtubeUrl": "https://youtu.be/KODE", "tanggal": "2026-12-31" }
+```
+
+**Menambah pertanyaan kisah** (`data/soal.json`). `jawaban` adalah nomor urut pilihan yang benar, mulai dari 1.
+Soal berganti tiap hari sesuai urutan, lalu berulang dari awal.
+
+```json
+{ "id": "q11", "tanya": "Tulis pertanyaan", "pilihan": ["Satu", "Dua", "Tiga"], "jawaban": 2, "penjelasan": "Penjelasan singkat.", "sumber": "Nama sumber" }
+```
+
+**Menambah sapaan harian** (`data/sapaan.json`). `belum` adalah pesan lembut saat pengunjung memilih "Belum".
+
+```json
+{ "id": "s8", "tanya": "Sudah ... hari ini?", "teks": "Kalimat pendek.", "belum": "Tidak apa-apa, ..." }
+```
+
+**Pengingat salat, doa, link channel** ada di `data/konfigurasi.json`.
+
+**Harga rumah, nama warga, dan letak kambing** ada di `js/pilihan.js`.
+
+## Aturan permainan
+
+- Bahan bangunan paling banyak 3 sehari: jawab pertanyaan kisah, rawat kebun, bantu warga.
+- Gubuk > rumah kayu (6) > rumah bata (15) > lantai dua (30). Kalau tiga kegiatan selesai setiap hari, lantai dua jadi di hari ke-18.
+- Bangunan jadi keesokan harinya. Yang sudah dibangun tidak pernah hilang.
+- Sapaan "Sudah" menyalakan satu lentera sehari. Lentera tidak memengaruhi rumah.
+- Hari dihitung dari jam HP, jadi mengubah tanggal HP bisa melewati waktu tunggu.
+Aturan penulisan:
+
+- Setiap `id` harus berbeda.
+- Beri koma di antara data, tetapi tidak setelah data terakhir.
+- Data yang salah dilewati, dan alasannya tampil di popup terkait. Desa tetap terbuka.
+- `musimAktif` disiapkan untuk versi 2 dan belum berpengaruh.
+
+## Kampung Tetangga (server di laptop)
+
+Rumah pengunjung lain disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tambahan.
+
+1. Klik dua kali `server/mulai-server.cmd`. Biarkan jendelanya terbuka.
+2. Buka `http://localhost:8130`.
+
+- Laptop mati, tidur, atau jendela ditutup: kampung tertulis "sedang istirahat". Desa sendiri tetap jalan kalau webnya ada di GitHub Pages.
+- Data ada di `server/data-kampung/`. Salin folder ini saat server mati sebagai cadangan. Jangan diunggah ke GitHub.
+- Yang disimpan: nama rumah pilihan, bentuk rumah, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
+- Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
+- Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
+## Wajib sebelum publikasi
+
+- [ ] Ganti semua `[ISI: sumber terverifikasi]` di `data/konfigurasi.json` dengan teks dari sumber terpercaya.
+- [ ] Periksa semua soal, jawaban, dan sumber di `data/soal.json`.
+- [ ] Periksa kembali teks sapaan dan pengingat salat.
+- [ ] Coba di minimal satu HP sungguhan.
+
+## Publikasi ke GitHub Pages
+
+1. Buat repositori baru di github.com, misalnya `desa-hijrah`, dengan pilihan **Public**.
+2. Tekan **uploading an existing file**, lalu seret seluruh isi folder ini (bukan foldernya), kecuali folder `server`.
+3. Tekan **Commit changes**.
+4. Buka **Settings > Pages**, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu **Save**.
+5. Tunggu beberapa menit. Alamatnya `https://NAMA-AKUN.github.io/desa-hijrah/`.
+
+## Isi folder
+
+| Berkas | Tugas |
+|---|---|
+| `js/main.js` | Kamera, sentuhan, cahaya, dan penyambung semua bagian |
+| `js/desa.js` | Bangunan, tanaman, lentera |
+| `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
+| `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
+| `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
+| `js/progres.js` | Simpan, baca, dan reset progres |
+| `js/tetangga.js` | Penghubung ke server Kampung Tetangga |
+| `server/server.mjs` | Server kampung, dijalankan di laptop admin |
+
+Progres disimpan di perangkat pengunjung. Hanya yang memilih ikut Kampung Tetangga yang mengirim bentuk rumahnya ke server. Tidak ada login, pelacakan, iklan, atau suara otomatis.

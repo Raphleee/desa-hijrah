@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f7f93">
+  <meta name="description" content="Desa Hijrah, desa 3D dari Quran Bercerita. Satu kebaikan, desa makin bercahaya.">
+  <title>Desa Hijrah · Quran Bercerita</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Memberi tahu browser di mana letak "three". Versi terkunci: 0.188.0 -->
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+  <!-- Muat semua berkas 3D serentak supaya desa lebih cepat tampil. -->
+  <link rel="modulepreload" href="lib/three.module.js">
+  <link rel="modulepreload" href="lib/three.core.js">
+  <link rel="modulepreload" href="lib/MapControls.js">
+  <link rel="modulepreload" href="lib/OrbitControls.js">
+  <link rel="modulepreload" href="js/desa.js">
+  <link rel="modulepreload" href="js/tokoh.js">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <canvas id="kanvas" aria-label="Pemandangan desa 3D. Isi yang sama tersedia lewat tombol Daftar."></canvas>
+  <div id="label"></div>
+
+  <header class="judul">
+    <div>
+      <h1>Desa Hijrah</h1>
+      <p id="tagline">Satu kebaikan, desa makin bercahaya.</p>
+    </div>
+    <button type="button" id="tombol-mode">Daftar</button>
+  </header>
+
+  <p class="info-daftar" id="info-daftar" hidden>Tampilan 3D belum didukung di perangkat ini. Semua isi desa tetap tersedia di bawah.</p>
+  <main id="daftar" hidden></main>
+
+  <div class="kontrol" role="group" aria-label="Kontrol kamera">
+    <button type="button" id="tombol-dekat" aria-label="Perbesar">+</button>
+    <button type="button" id="tombol-jauh" aria-label="Perkecil">−</button>
+    <button type="button" id="tombol-awal" aria-label="Lihat seluruh desa atau kembali ke tokohmu">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>
+    </button>
+  </div>
+
+  <nav class="bilah" aria-label="Menu utama">
+    <button type="button" id="tombol-desaku" class="hitungan"><span class="ikon-bahan" aria-hidden="true"></span><span id="jumlah">0 bahan</span></button>
+    <button type="button" id="tombol-kegiatan" class="utama">Kegiatan <span id="hitung-kegiatan">0/3</span></button>
+  </nav>
+
+  <dialog id="popup" aria-labelledby="judul-popup">
+    <div class="kotak">
+      <div class="kepala">
+        <h2 id="judul-popup"></h2>
+        <button type="button" id="tutup" aria-label="Tutup">×</button>
+      </div>
+      <div id="isi-popup" tabindex="-1" autofocus></div>
+    </div>
+  </dialog>
+
+  <p id="toast" role="status"></p>
+  <p id="memuat">Menyiapkan desa…</p>
+  <noscript><p class="info-daftar">Aktifkan JavaScript di browser untuk membuka desa.</p></noscript>
+</body>
+</html>
