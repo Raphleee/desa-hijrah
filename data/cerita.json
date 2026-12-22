@@ -1,0 +1,8 @@
+[
+  { "id": "qarun", "judul": "Qarun, orang kaya yang sombong", "video": ["qarun"] },
+  { "id": "nyamuk", "judul": "Kenapa nyamuk diciptakan?", "video": ["nyamuk"] },
+  { "id": "kiamat-1", "judul": "Tanda Kiamat: dua jari dan asap", "video": ["v1", "v2"] },
+  { "id": "kiamat-2", "judul": "Tanda Kiamat: menjaga iman dari Dajjal", "video": ["v3a", "v3b"] },
+  { "id": "kiamat-3", "judul": "Tanda Kiamat: Ya'juj, Ma'juj, dan bumi yang amblas", "video": ["v4", "v5"] },
+  { "id": "kiamat-4", "judul": "Tanda Kiamat: selagi pintu taubat terbuka", "video": ["v6", "v7"] }
+]
