@@ -1,0 +1,16 @@
+{
+  "namaChannel": "Quran Bercerita",
+  "tagline": "Satu kebaikan, desa makin bercahaya.",
+  "linkChannel": "https://www.youtube.com/@quranbercerita",
+  "musimAktif": "biasa",
+  "alamatServer": "https://desa-hijrah.tail5fa1fb.ts.net",
+  "pengingatSalat": {
+    "teks": "Sudah salat? Yuk, berhenti sejenak dan siapkan diri. Ikuti azan atau jadwal salat di daerahmu.",
+    "waktu": ["Subuh", "Zuhur", "Asar", "Magrib", "Isya"]
+  },
+  "doaHarian": [
+    { "id": "d1", "judul": "Doa sebelum makan", "arab": "[ISI: sumber terverifikasi]", "latin": "[ISI: sumber terverifikasi]", "arti": "[ISI: sumber terverifikasi]", "sumber": "[ISI: sumber terverifikasi]" },
+    { "id": "d2", "judul": "Doa sebelum tidur", "arab": "[ISI: sumber terverifikasi]", "latin": "[ISI: sumber terverifikasi]", "arti": "[ISI: sumber terverifikasi]", "sumber": "[ISI: sumber terverifikasi]" },
+    { "id": "d3", "judul": "Doa untuk orang tua", "arab": "[ISI: sumber terverifikasi]", "latin": "[ISI: sumber terverifikasi]", "arti": "[ISI: sumber terverifikasi]", "sumber": "[ISI: sumber terverifikasi]" }
+  ]
+}

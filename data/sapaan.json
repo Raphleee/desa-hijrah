@@ -1,0 +1,9 @@
+[
+  { "id": "s1", "tanya": "Sudah salat hari ini?", "teks": "Sesibuk apa pun hari ini, sisihkan waktu untuk berhenti sejenak.", "belum": "Tidak apa-apa, yuk siapkan diri sekarang. Kembali ke sini kalau sudah." },
+  { "id": "s2", "tanya": "Sudah menyapa Ayah atau Ibu hari ini?", "teks": "Kadang yang mereka tunggu hanya kabar darimu.", "belum": "Masih ada waktu. Coba sapa atau telepon sebentar." },
+  { "id": "s3", "tanya": "Sudah salat tepat waktu hari ini?", "teks": "Yang biasa ditunda, coba didahulukan.", "belum": "Tidak apa-apa. Waktu salat berikutnya masih bisa dijaga." },
+  { "id": "s4", "tanya": "Sudah berterima kasih kepada seseorang hari ini?", "teks": "Satu ucapan kecil bisa membuat hari orang lain lebih ringan.", "belum": "Pikirkan satu orang yang membantumu hari ini, lalu ucapkan." },
+  { "id": "s5", "tanya": "Sudah membaca Al-Qur'an hari ini?", "teks": "Sedikit tidak apa-apa, asalkan tetap berjalan.", "belum": "Mulai dari yang pendek dulu. Kembali ke sini kalau sudah." },
+  { "id": "s6", "tanya": "Sudah berkata lembut hari ini?", "teks": "Kata yang baik tidak butuh biaya.", "belum": "Belum terlambat. Mulai dari kalimatmu yang berikutnya." },
+  { "id": "s7", "tanya": "Sudah berbagi sesuatu hari ini?", "teks": "Berbagi tidak harus besar. Senyum dan bantuan kecil juga berarti.", "belum": "Lihat sekitarmu. Mungkin ada yang butuh bantuan kecil." }
+]
