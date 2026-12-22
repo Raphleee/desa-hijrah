@@ -1,0 +1,183 @@
+// progres.js: menyimpan, membaca, dan mereset progres di HP pengunjung.
+// Aturan utamanya: yang sudah didapat atau dibangun tidak pernah berkurang sendiri.
+
+import { JENIS_TOKOH, RUPA_AWAL, TAHAP_RUMAH, TAMBAHAN, WARNA_ATAP, WARNA_BAJU } from './pilihan.js';
+
+const KUNCI = 'desa-hijrah-progres-v1';
+const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+
+const kosong = () => ({
+  cahaya: 0, // lentera yang menyala, dari sapaan harian
+  sapaan: null, // tanggal terakhir menjawab "Sudah"
+  bahan: 0, // bahan bangunan yang belum dipakai
+  soal: null, // { tanggal, pilihan, benar }
+  kebun: { fase: 0, tanggal: null, panen: 0 }, // fase 0 kosong, 1 ditanam, 2 disiram
+  bantu: null, // { tanggal, langkah }: 1 mencari, 2 mengantar, 3 selesai
+  rumah: 0, // nomor tahap di TAHAP_RUMAH
+  tambahan: [],
+  bangun: null, // { id, tanggal }: selesai saat tanggalnya berganti
+  rupa: null,
+});
+
+// Tanggal menurut jam HP, misalnya "2026-12-22". Sengaja bukan UTC.
+export function tanggalLokal(waktu = new Date()) {
+  const dua = (n) => String(n).padStart(2, '0');
+  return `${waktu.getFullYear()}-${dua(waktu.getMonth() + 1)}-${dua(waktu.getDate())}`;
+}
+
+// Nomor urut hari, dipakai untuk mengganti soal, sapaan, dan permintaan warga.
+export function nomorHari(waktu = new Date()) {
+  return Math.floor(Date.UTC(waktu.getFullYear(), waktu.getMonth(), waktu.getDate()) / 86400000);
+}
+
+// Data rusak atau diubah orang tidak boleh membuat desa error.
+function rapikan(m) {
+  const hasil = kosong();
+  if (!m || typeof m !== 'object') return hasil;
+  const bilangan = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
+  const tanggal = (t) => (POLA_TANGGAL.test(t) ? t : null);
+
+  hasil.cahaya = bilangan(m.cahaya ?? m.total); // "total" dari versi pertama
+  hasil.sapaan = tanggal(m.sapaan);
+  hasil.bahan = bilangan(m.bahan);
+  if (tanggal(m.soal?.tanggal)) {
+    hasil.soal = { tanggal: m.soal.tanggal, pilihan: bilangan(m.soal.pilihan), benar: m.soal.benar === true };
+  }
+  if (m.kebun && typeof m.kebun === 'object') {
+    hasil.kebun = { fase: Math.min(2, bilangan(m.kebun.fase)), tanggal: tanggal(m.kebun.tanggal), panen: bilangan(m.kebun.panen) };
+  }
+  if (tanggal(m.bantu?.tanggal)) hasil.bantu = { tanggal: m.bantu.tanggal, langkah: Math.min(3, bilangan(m.bantu.langkah)) };
+  hasil.rumah = Math.min(TAHAP_RUMAH.length - 1, bilangan(m.rumah));
+  if (Array.isArray(m.tambahan)) hasil.tambahan = TAMBAHAN.map((t) => t.id).filter((id) => m.tambahan.includes(id));
+  const dikenal = m.bangun?.id === 'rumah' || TAMBAHAN.some((t) => t.id === m.bangun?.id);
+  if (dikenal && tanggal(m.bangun.tanggal)) hasil.bangun = { id: m.bangun.id, tanggal: m.bangun.tanggal };
+  const r = m.rupa;
+  if (JENIS_TOKOH.some((j) => j.id === r?.jenis) && WARNA_BAJU[r.baju] && WARNA_ATAP[r.atap]) {
+    hasil.rupa = { jenis: r.jenis, baju: r.baju, atap: r.atap };
+  }
+  return hasil;
+}
+
+export function buatProgres() {
+  let data = kosong();
+  let bisaSimpan = true;
+
+  try {
+    data = rapikan(JSON.parse(localStorage.getItem(KUNCI)));
+  } catch {
+    // Isinya rusak, atau penyimpanan diblokir: mulai dari nol.
+  }
+
+  function simpan() {
+    try {
+      localStorage.setItem(KUNCI, JSON.stringify(data));
+      bisaSimpan = true;
+    } catch {
+      bisaSimpan = false; // progres tetap berjalan sampai halaman ditutup
+    }
+  }
+  simpan();
+
+  const hariIni = (tanggal) => tanggal === tanggalLokal();
+  const soalHariIni = () => (hariIni(data.soal?.tanggal) ? data.soal : null);
+  const langkahBantu = () => (hariIni(data.bantu?.tanggal) ? data.bantu.langkah : 0);
+
+  // Nama dan harga bangunan. null kalau rumah sudah di tahap terakhir.
+  function rincian(id) {
+    if (id !== 'rumah') return TAMBAHAN.find((t) => t.id === id);
+    return TAHAP_RUMAH[data.rumah + 1] ?? null;
+  }
+
+  return {
+    get cahaya() { return data.cahaya; },
+    get bahan() { return data.bahan; },
+    get rumah() { return data.rumah; },
+    get tambahan() { return data.tambahan; },
+    get bangun() { return data.bangun?.id ?? null; },
+    get bisaSimpan() { return bisaSimpan; },
+    get rupa() { return data.rupa ?? RUPA_AWAL; },
+    get sudahPilihRupa() { return data.rupa !== null; },
+    get sapaanSudah() { return hariIni(data.sapaan); },
+    get soal() { return soalHariIni(); },
+    get langkahBantu() { return langkahBantu(); },
+    get kebun() {
+      const { fase, tanggal, panen } = data.kebun;
+      const sudah = hariIni(tanggal);
+      // Seberapa besar tanaman terlihat: benih, tumbuh, lalu mekar esok harinya.
+      const tampak = fase === 0 ? 0 : fase === 1 ? 0.35 : sudah ? 0.65 : 1;
+      return { aksi: ['tanam', 'siram', 'panen'][fase], sudah, tampak, panen };
+    },
+    get kegiatanSelesai() {
+      return Number(soalHariIni() !== null) + Number(hariIni(data.kebun.tanggal)) + Number(langkahBantu() === 3);
+    },
+    rincian,
+
+    aturRupa(perubahan) {
+      data.rupa = { ...(data.rupa ?? RUPA_AWAL), ...perubahan };
+      simpan();
+    },
+
+    // Semua fungsi berikut mengembalikan false kalau hari ini sudah dilakukan.
+    jawabSapaan() {
+      if (hariIni(data.sapaan)) return false;
+      data.sapaan = tanggalLokal();
+      data.cahaya += 1;
+      simpan();
+      return true;
+    },
+
+    jawabSoal(pilihan, benar) {
+      if (soalHariIni()) return false;
+      data.soal = { tanggal: tanggalLokal(), pilihan, benar };
+      if (benar) data.bahan += 1;
+      simpan();
+      return true;
+    },
+
+    rawatKebun() {
+      const k = data.kebun;
+      if (hariIni(k.tanggal)) return false;
+      if (k.fase === 2) k.panen += 1;
+      k.fase = (k.fase + 1) % 3;
+      k.tanggal = tanggalLokal();
+      data.bahan += 1;
+      simpan();
+      return true;
+    },
+
+    majuBantu(langkah) {
+      if (langkah <= langkahBantu()) return false;
+      data.bantu = { tanggal: tanggalLokal(), langkah };
+      if (langkah === 3) data.bahan += 1;
+      simpan();
+      return true;
+    },
+
+    mulaiBangun(id) {
+      const b = rincian(id);
+      if (!b || data.bangun || data.bahan < b.bahan) return false;
+      if (id !== 'rumah' && (data.tambahan.includes(id) || data.rumah < b.syarat)) return false;
+      data.bahan -= b.bahan;
+      data.bangun = { id, tanggal: tanggalLokal() };
+      simpan();
+      return true;
+    },
+
+    // Dipanggil saat desa dibuka. Mengembalikan nama bangunan yang baru jadi, atau null.
+    terimaBangunan() {
+      if (!data.bangun || hariIni(data.bangun.tanggal)) return null;
+      const { id } = data.bangun;
+      const nama = rincian(id)?.nama ?? null;
+      if (id === 'rumah') data.rumah = Math.min(TAHAP_RUMAH.length - 1, data.rumah + 1);
+      else if (!data.tambahan.includes(id)) data.tambahan.push(id);
+      data.bangun = null;
+      simpan();
+      return nama;
+    },
+
+    reset() {
+      data = kosong();
+      simpan();
+    },
+  };
+}
