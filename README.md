@@ -21,14 +21,23 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 **Menambah video** (`data/video.json`). Hanya link `https` dari youtube.com atau youtu.be yang diterima.
 
 ```json
-{ "id": "v8", "judul": "Judul video", "youtubeUrl": "https://youtu.be/KODE", "tanggal": "2026-12-31" }
+{ "id": "nuh-1", "judul": "Judul video", "youtubeUrl": "https://youtu.be/KODE", "tanggal": "2026-12-31", "series": "Kisah Nabi Nuh" }
+```
+
+`series` boleh dihapus untuk cerita lepas. Urutan episode mengikuti urutan di berkas ini. `tanggal` adalah tanggal tayang.
+
+**Mengatur cerita minggu ini** (`data/cerita.json`). Ceritanya berganti tiap Senin sesuai urutan, lalu berulang.
+`video` berisi id dari `video.json`. Tambahkan `mulai` untuk menampilkan satu cerita pada minggu tertentu (mendahului giliran).
+
+```json
+{ "id": "nuh", "judul": "Kapal Nabi Nuh", "video": ["nuh-1", "nuh-2"], "mulai": "2027-01-04" }
 ```
 
 **Menambah pertanyaan kisah** (`data/soal.json`). `jawaban` adalah nomor urut pilihan yang benar, mulai dari 1.
-Soal berganti tiap hari sesuai urutan, lalu berulang dari awal.
+`video` adalah id video tempat jawabannya diceritakan. Soal harian diambil dari cerita minggu ini, urut dari Senin. Siapkan 7 soal untuk tiap cerita; kalau kurang, soalnya berulang.
 
 ```json
-{ "id": "q11", "tanya": "Tulis pertanyaan", "pilihan": ["Satu", "Dua", "Tiga"], "jawaban": 2, "penjelasan": "Penjelasan singkat.", "sumber": "Nama sumber" }
+{ "id": "q11", "tanya": "Tulis pertanyaan", "pilihan": ["Satu", "Dua", "Tiga"], "jawaban": 2, "penjelasan": "Penjelasan singkat.", "sumber": "Nama sumber", "video": "nuh-1" }
 ```
 
 **Menambah sapaan harian** (`data/sapaan.json`). `belum` adalah pesan lembut saat pengunjung memilih "Belum".
@@ -43,7 +52,8 @@ Soal berganti tiap hari sesuai urutan, lalu berulang dari awal.
 
 ## Aturan permainan
 
-- Bahan bangunan paling banyak 3 sehari: jawab pertanyaan kisah, rawat kebun, bantu warga.
+- Bahan bangunan paling banyak 3 sehari: misi cerita, rawat kebun, bantu warga.
+- Bahan misi cerita didapat dari jawaban yang benar, bukan dari membuka video. Menonton tidak wajib.
 - Gubuk > rumah kayu (6) > rumah bata (15) > lantai dua (30). Kalau tiga kegiatan selesai setiap hari, lantai dua jadi di hari ke-18.
 - Bangunan jadi keesokan harinya. Yang sudah dibangun tidak pernah hilang.
 - Sapaan "Sudah" menyalakan satu lentera sehari. Lentera tidak memengaruhi rumah.
@@ -67,11 +77,15 @@ Aturan penulisan:
 
 Rumah warga disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tambahan.
 
-1. Klik dua kali `server/mulai-server.cmd`. Biarkan jendelanya terbuka.
+1. Klik dua kali `server/mulai-server.cmd`. Biarkan jendelanya terbuka. Kalau servernya macet, ia menyala lagi sendiri.
 2. Buka `http://localhost:8130`.
 
+Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga" di folder Startup. Untuk mematikan fitur ini, tekan `Win+R`, ketik `shell:startup`, lalu hapus pintasannya.
+
 - Laptop mati, tidur, atau jendela ditutup: perumahan dan pendaftaran tertulis "sedang istirahat". Warga yang sudah terdaftar tetap bisa melakukan kegiatan kalau webnya ada di GitHub Pages.
-- Data ada di `server/data-kampung/`. Salin folder ini saat server mati sebagai cadangan. Jangan diunggah ke GitHub.
+- Data ada di `server/data-kampung/`. Jangan diunggah ke GitHub.
+- Cadangan dibuat sekali sehari di `server/data-kampung/cadangan-harian/`, 14 hari terakhir. Untuk memakainya: tutup jendela server, pindahkan `kampung.db`, `kampung.db-wal`, dan `kampung.db-shm` ke folder lain, salin satu cadangan ke `data-kampung/` dengan nama `kampung.db`, lalu nyalakan server. Cadangan ini masih di laptop yang sama, jadi sesekali salin ke flashdisk.
+- Kode pemulihan dibuat warga sendiri di popup rumahnya. Server menyimpan sidik kodenya dan salinan bahan, kebun, serta tahap rumah. Jawaban sapaan, lentera, dan daftar tontonan tidak ikut dikirim. Admin tidak bisa melihat kodenya.
 - Yang disimpan: nama rumah yang diketik, bentuk rumah, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
 - Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
 - Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
@@ -105,4 +119,4 @@ Rumah warga disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tamb
 | `server/saringan.mjs` | Pemeriksa nama rumah |
 | `server/kelola-warga.mjs` | Alat admin: ganti nama atau hapus rumah |
 
-Progres disimpan di perangkat pengunjung. Hanya warga terdaftar yang mengirim nama dan bentuk rumahnya ke server. Tidak ada login, pelacakan, iklan, atau suara otomatis.
+Progres disimpan di perangkat pengunjung. Hanya warga terdaftar yang mengirim nama dan bentuk rumahnya ke server, ditambah bahan dan kebun kalau membuat kode pemulihan. Tidak ada login, pelacakan, iklan, atau suara otomatis.

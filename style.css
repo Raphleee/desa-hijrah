@@ -306,6 +306,13 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .teks-video { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .teks-video small { display: block; margin-top: 3px; }
 
+.rak { margin-bottom: 12px; }
+.series + .series { margin-top: 18px; }
+h4 { margin: 0 0 8px; font-size: 1rem; }
+.tanya + .video { margin-top: 10px; }
+
+.kode { margin: 0; padding: 14px; border-radius: 14px; background: #fdeec4; font-size: 1.35rem; font-weight: 700; letter-spacing: 0.06em; text-align: center; user-select: all; }
+
 .kegiatan {
   display: flex;
   justify-content: space-between;
@@ -326,7 +333,7 @@ section > .tanya + button { margin-top: 14px; }
 .formulir-nama { display: grid; gap: 10px; }
 .formulir-nama label { font-weight: 700; }
 .formulir-nama p { margin: 0; }
-#nama-rumah {
+:is(#nama-rumah, #kode-pulih) {
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
@@ -337,7 +344,8 @@ section > .tanya + button { margin-top: 14px; }
   font: inherit;
   font-size: 1.05rem; /* di bawah 16 px, iPhone memperbesar layar sendiri */
 }
-#nama-rumah:focus { outline: 3px solid var(--toska); outline-offset: 1px; }
+#kode-pulih { letter-spacing: 0.08em; text-transform: uppercase; }
+:is(#nama-rumah, #kode-pulih):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
 .kotak .tombol-teks + .tombol-teks { display: block; }
 
 .soal { padding: 16px; border-radius: 16px; background: #fdeec4; outline: none; }
