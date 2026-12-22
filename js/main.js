@@ -15,7 +15,8 @@ const SUDUT = {
   masjid: { arah: 0.3, tinggi: 1.2, jarak: 30, y: 4 },
   cerita: { arah: 0.55, tinggi: 1.14, jarak: 21, y: 2.2 },
   kebun: { arah: 0.1, tinggi: 0.95, jarak: 20, y: 0.8 },
-  desaku: { arah: 0.5, tinggi: 1.08, jarak: 19, y: 2 },
+  balai: { arah: 0.5, tinggi: 1.08, jarak: 17, y: 1.8 },
+  rumah: { arah: 0.42, tinggi: 1.1, jarak: 16, y: 1.8 },
   tokoh: { arah: 0.42, tinggi: 1.2, jarak: 7, y: 0.95 },
   kampung: { arah: 0.42, tinggi: 1.12, jarak: 14, y: 1.4 },
   warga: { arah: 0.42, tinggi: 1.12, jarak: 13, y: 1.4 },
@@ -41,8 +42,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   matahari.position.set(-20, 26, 16);
   const desa = buatDesa();
   const tokoh = buatTokoh(desa.rintangan);
-  // Mulai di depan rumah sendiri.
-  tokoh.grup.position.set(desa.pintu.desaku.x, 0, desa.pintu.desaku.z);
+
   const penanda = new THREE.Mesh(
     new THREE.RingGeometry(0.38, 0.55, 24).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#fff3c9', transparent: true, opacity: 0.9, depthWrite: false }),
@@ -76,7 +76,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   /* ---------- Papan nama yang mengikuti bangunan ---------- */
 
-  const NAMA = { gerbang: 'Gerbang', masjid: 'Masjid', cerita: 'Rumah Cerita', kebun: 'Kebun', desaku: 'Rumahku', kampung: 'Kampung Tetangga' };
+  const NAMA = { gerbang: 'Gerbang', masjid: 'Masjid', cerita: 'Rumah Cerita', kebun: 'Kebun', balai: 'Balai Warga', kampung: 'Perumahan Warga' };
   const titik = new THREE.Vector3();
   function buatLabel(teks, k, saatKlik) {
     const tombol = document.createElement('button');
@@ -90,7 +90,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     return { tombol, isi, k, lebar: tombol.offsetWidth, aktif: true };
   }
   const label = Object.entries(NAMA).map(([id, teks]) => buatLabel(teks, desa.tempat[id], () => kunjungi(id)));
-  // Dari desa, papan kampung berada di atas jembatan supaya jalannya ketahuan.
+  // Dari desa, papan perumahan berada di atas jembatan supaya jalannya ketahuan.
   const labelKampung = label.at(-1);
   const DI_JEMBATAN = { x: 0, z: 37, tinggi: 1.6 };
   // Satu papan khusus yang menunjuk warga atau barang pada tugas hari ini.
@@ -98,7 +98,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   labelTugas.tombol.classList.add('label-tugas');
   labelTugas.aktif = false;
   label.push(labelTugas);
-  // Nama rumah tetangga hanya tampil saat tokoh sudah dekat.
+  // Nama rumah tetangga hanya tampil saat tokoh sudah dekat. Rumah sendiri terlihat dari seluruh perumahan.
   const labelTetangga = Array.from({ length: JUMLAH_PETAK }, (_, i) => {
     const l = buatLabel('', desa.tempat[`tetangga${i}`], () => kunjungi(`tetangga${i}`));
     l.aktif = false;
@@ -110,7 +110,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   function perbaruiLabel() {
     const terpasang = [];
     labelKampung.k = tokoh.grup.position.z > 38 ? desa.tempat.kampung : DI_JEMBATAN;
-    for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && tokoh.jarakKe(l.k) < 9;
+    for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && (tokoh.jarakKe(l.k) < 9 || (l.milikku && tokoh.grup.position.z > 38));
     for (const l of label) {
       titik.set(l.k.x, l.k.tinggi, l.k.z).project(kamera);
       const y = (1 - titik.y) / 2 * window.innerHeight;
@@ -234,7 +234,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   }
 
   function sudutTempat(id, denganPopup) {
-    const s = SUDUT[id] ?? SUDUT.warga;
+    const s = SUDUT[id] ?? (id.startsWith('tetangga') ? SUDUT.rumah : SUDUT.warga);
     const k = id === 'tokoh' ? tokoh.grup.position : desa.tempat[id];
     const sempit = tegak();
     return {
@@ -328,9 +328,16 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     return `warga${tugas.langkah === 0 ? tugas.pemberi : tugas.tujuan}`;
   }
 
+  // null berarti pengunjung masih tamu, jadi belum ada permintaan bantuan.
   function aturTugas(baru) {
     const lama = tugas;
     tugas = baru;
+    if (!baru) {
+      for (const b of Object.values(desa.benda)) b.visible = false;
+      labelTugas.aktif = false;
+      mintaGambar();
+      return;
+    }
     for (const [jenis, b] of Object.entries(desa.benda)) {
       b.visible = jenis === baru.jenis && (baru.langkah === 1 || baru.langkah === 2 || (baru.langkah === 3 && jenis === 'kambing'));
     }
@@ -617,6 +624,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   return {
     zoom,
     kunjungi,
+    // Tanpa nama tempat berarti tamu: mulai di luar gerbang, menghadap desa.
+    mulaiDi(id) {
+      const p = desa.pintu[id] ?? { x: 0, z: 22 };
+      tokoh.grup.position.set(p.x, 0, p.z);
+      pasangKamera(rumahKamera());
+    },
     aturTugas,
     aturCahaya(jumlah) {
       desa.aturCahaya(jumlah);
@@ -627,10 +640,13 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       mintaGambar();
     },
     aturKebun: desa.aturKebun,
-    aturKampung(rumah) {
+    aturKampung(rumah, blok) {
       desa.aturKampung(rumah);
+      labelKampung.isi.textContent = blok ? `Perumahan · Blok ${blok}` : 'Perumahan Warga';
+      labelKampung.lebar = labelKampung.tombol.offsetWidth || labelKampung.lebar;
       labelTetangga.forEach((l, i) => {
         const r = rumah.find((d) => d.petak === i);
+        l.milikku = Boolean(r?.milikku);
         l.isi.textContent = r ? (r.milikku ? `${r.nama} (kamu)` : r.nama) : '';
         l.lebar = l.tombol.offsetWidth || l.lebar;
       });
@@ -707,6 +723,8 @@ async function mulai() {
   dunia?.aturCahaya(progres.cahaya);
   dunia?.aturRupa(progres.rupa);
   const tetangga = buatTetangga(data.konfigurasi.alamatServer ?? '');
+  // Warga mulai di depan rumahnya.
+  dunia?.mulaiDi(tetangga.warga ? `tetangga${tetangga.warga.petak}` : null);
   ui = buatUI({ data, progres, dunia, tetangga });
   // Sentuhan di desa menghentikan tur kamera.
   kanvas.addEventListener('pointerdown', () => dunia?.hentikanTur());

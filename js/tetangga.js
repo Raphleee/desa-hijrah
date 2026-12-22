@@ -1,10 +1,14 @@
-// tetangga.js: penghubung ke server Kampung Tetangga.
+// tetangga.js: penghubung ke server Perumahan Warga.
 // Kalau server mati, statusnya "istirahat" dan bagian desa yang lain tetap berjalan.
 
+import { JUMLAH_PETAK } from './pilihan.js';
+
 const KUNCI = 'desa-hijrah-tetangga-v1';
+const KUNCI_WARGA = 'desa-hijrah-warga-v1';
 
 export function buatTetangga(alamat) {
   let kunci = null; // tanda pemilik rumah, hanya ada di perangkat ini
+  let warga = null; // { nama, kampung, petak }, diingat supaya tetap warga saat server istirahat
   let status = 'memuat'; // memuat, buka, istirahat
   let data = null;
   let terkirim = '';
@@ -13,11 +17,22 @@ export function buatTetangga(alamat) {
 
   try {
     kunci = localStorage.getItem(KUNCI);
-  } catch { /* penyimpanan diblokir: tetap bisa melihat-lihat */ }
+    const w = kunci && JSON.parse(localStorage.getItem(KUNCI_WARGA));
+    if (w && typeof w.nama === 'string' && Number.isInteger(w.kampung) && w.kampung > 0 && Number.isInteger(w.petak) && w.petak >= 0 && w.petak < JUMLAH_PETAK) warga = w;
+  } catch { /* penyimpanan diblokir atau rusak: tetap bisa melihat-lihat */ }
+
+  function ingatWarga(aku) {
+    warga = aku && { nama: aku.nama, kampung: aku.kampung, petak: aku.petak };
+    try {
+      if (warga) localStorage.setItem(KUNCI_WARGA, JSON.stringify(warga));
+      else localStorage.removeItem(KUNCI_WARGA);
+    } catch { /* berlaku sampai halaman ditutup */ }
+  }
 
   function simpanKunci(baru) {
     kunci = baru;
     terkirim = '';
+    if (!baru) ingatWarga(null);
     try {
       if (baru) localStorage.setItem(KUNCI, baru);
       else localStorage.removeItem(KUNCI);
@@ -69,6 +84,7 @@ export function buatTetangga(alamat) {
     get sebab() { return sebab; },
     tandaiMemuat() { status = 'memuat'; },
     get aku() { return data?.aku ?? null; },
+    get warga() { return warga; }, // null berarti tamu
 
     async muat(kampung) {
       const nomor = ++urutan;
@@ -77,6 +93,7 @@ export function buatTetangga(alamat) {
         if (nomor !== urutan) return;
         if (!Array.isArray(hasil.rumah)) throw new Error('jawaban tidak dikenal');
         if (kunci && !hasil.aku) simpanKunci(null);
+        if (hasil.aku) ingatWarga(hasil.aku);
         data = hasil;
         status = 'buka';
       } catch (galat) {
@@ -87,13 +104,22 @@ export function buatTetangga(alamat) {
       }
     },
 
-    async gabung(kata, rumah) {
-      const { kunci: baru, ...hasil } = await minta('POST', 'rumah', { kata, ...rumah });
+    async gabung(nama, rumah) {
+      const { kunci: baru, ...hasil } = await minta('POST', 'rumah', { nama, ...rumah });
       urutan += 1;
       simpanKunci(baru);
+      ingatWarga(hasil.aku);
       terkirim = JSON.stringify(rumah);
       data = hasil;
       status = 'buka';
+    },
+
+    async gantiNama(nama) {
+      const hasil = await minta('PUT', 'nama', { nama });
+      if (data?.aku) data.aku.nama = hasil.nama;
+      const rumahku = data?.rumah.find((r) => r.milikku);
+      if (rumahku) rumahku.nama = hasil.nama;
+      ingatWarga({ ...warga, nama: hasil.nama });
     },
 
     // Mengabarkan bentuk rumah terbaru, hanya kalau memang berubah.

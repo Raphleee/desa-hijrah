@@ -11,7 +11,7 @@ export const KAVLING = {
   masjid: { x: 0, z: 0, jari: 6, tinggi: 10.6 },
   cerita: { x: -15, z: 2, jari: 4.2, tinggi: 6.4 },
   kebun: { x: 15, z: 2, jari: 4.7, tinggi: 4.2 },
-  desaku: { x: -13.5, z: -11.5, jari: 3.6, tinggi: 6 },
+  balai: { x: -13.5, z: -11.5, jari: 3.6, tinggi: 5.4 },
 };
 
 const KOLAM = { x: 14, z: -11, jari: 3.4 };
@@ -27,7 +27,7 @@ export const RUMAH_WARGA = [
 ];
 const diSamping = (r) => ({ x: r.x + 1.5, z: r.z + 2.1 }); // tempat penghuni berdiri
 
-// Kavling rumah pengunjung di seberang jembatan: tiga baris, semua menghadap ke depan.
+// Kavling rumah warga terdaftar di seberang jembatan: tiga baris, semua menghadap ke depan.
 export const PETAK_TETANGGA = [[49, 12], [58, 13], [67, 12]]
   .flatMap(([z, jauh]) => [-6, 6, -jauh, jauh].map((x) => ({ x, z })));
 const PAPAN_KAMPUNG = { x: -3, z: 44 };
@@ -39,7 +39,7 @@ const JALAN = [
   ...Object.values(KAVLING).filter((k) => k.x || k.z).map((k) => ({ a: { x: 0, z: 0 }, b: k, lebar: 2.4 })),
   { a: { x: 0, z: 0 }, b: { x: 8, z: -17 }, lebar: 2.4 },
   { a: { x: -19, z: -17 }, b: { x: 9.2, z: -17 }, lebar: 2.4 }, // perumahan
-  { a: KAVLING.desaku, b: { x: -13.5, z: -17 }, lebar: 2 },
+  { a: KAVLING.balai, b: { x: -13.5, z: -17 }, lebar: 2 },
   { a: { x: -10.7, z: 14.6 }, b: { x: 10.7, z: 14.6 }, lebar: 2.2 },
   { a: KAVLING.kebun, b: { x: 21.2, z: 8.6 }, lebar: 2 },
   { a: KAVLING.gerbang, b: { x: 0, z: 33.4 }, lebar: 2.4 }, // menuju jembatan
@@ -50,7 +50,7 @@ const JALAN = [
 const LAPANG = [
   ...LETAK_KAMBING.map((t) => ({ ...t, jari: 1.2 })),
   { ...LETAK_EMBER, jari: 1.2 },
-  { x: KAVLING.desaku.x + 1.2, z: KAVLING.desaku.z + 5, jari: 2.4 },
+  { x: KAVLING.balai.x + 1.2, z: KAVLING.balai.z + 5, jari: 2.4 },
   ...RUMAH_WARGA.map((r) => ({ x: r.x + 0.6, z: r.z + 2.8, jari: 1.6 })),
 ];
 
@@ -173,7 +173,7 @@ function jalan(p, { a, b, lebar }) {
   );
 }
 
-// Pulau kedua tempat rumah pengunjung lain, beserta jembatannya.
+// Pulau kedua tempat perumahan warga, beserta jembatannya.
 function kampung(p) {
   p.di(0, 0);
   const { x, z, jari } = KAMPUNG;
@@ -297,7 +297,27 @@ function gerbang(p, kaca) {
   p.tambah(tabung(0.03, 0.06, 0.5, 5), WARNA.emas, 0, 5.75, 0);
 }
 
-const PUTAR_RUMAHKU = 0.35;
+const PUTAR_BALAI = 0.35;
+
+// Balai Warga: pendopo terbuka tempat mendaftar rumah.
+function balai(p, kaca) {
+  const { x, z } = KAVLING.balai;
+  p.di(x, z, PUTAR_BALAI);
+  kaca.di(x, z, PUTAR_BALAI);
+  p.tambah(kotak(4.2, 0.35, 3.2), WARNA.batu);
+  p.tambah(kotak(1.6, 0.18, 0.5), '#e2d8bd', 0, 0, 1.8);
+  for (const px of [-1.8, -0.75, 0.75, 1.8]) p.tambah(kotak(0.18, 2, 0.18), WARNA.kayuTua, px, 0.35, 1.3);
+  for (const px of [-1.8, 1.8]) p.tambah(kotak(0.18, 2, 0.18), WARNA.kayuTua, px, 0.35, -1.3);
+  p.tambah(kotak(3.6, 1.7, 0.14), WARNA.krem, 0, 0.35, -1.3);
+  p.tambah(atap(5, 0.8, 4, 0.5), WARNA.toska, 0, 2.35, 0);
+  p.tambah(atap(2.6, 1.3, 2.1), WARNA.toskaTua, 0, 3.1, 0);
+  p.tambah(tabung(0.04, 0.09, 0.45, 5), WARNA.emas, 0, 4.35, 0);
+  // Meja pendaftaran dengan buku warga.
+  p.tambah(kotak(1.7, 0.75, 0.6), WARNA.kayu, 0, 0.35, -0.3);
+  p.tambah(kotak(0.5, 0.06, 0.36), '#fff7e4', 0, 1.1, -0.3);
+  for (const px of [-1.2, 1.2]) kaca.tambah(tabung(0.16, 0.12, 0.34, 6), WARNA.nyala, px, 1.9, 1.3);
+}
+
 const PETAK = { x: KAVLING.kebun.x + 0.2, z: KAVLING.kebun.z + 0.8, jari: 3.2 };
 
 function kebun(p) {
@@ -404,7 +424,7 @@ function letakLentera() {
   melingkari(KAVLING.masjid, 6.7, 12);
   sepanjangJalan(KAVLING.kebun);
   sepanjangJalan(KAVLING.cerita);
-  sepanjangJalan(KAVLING.desaku);
+  sepanjangJalan(KAVLING.balai);
   melingkari(KAVLING.kebun, 5.3, 7);
   melingkari(KAVLING.cerita, 5, 7);
   melingkari(KOLAM, 4.4, 6);
@@ -457,6 +477,7 @@ export function buatDesa() {
   masjid(p, kaca);
   rumahCerita(p, kaca);
   gerbang(p, kaca);
+  balai(p, kaca);
   kebun(p);
   rumahWarga(p);
   sawah(p);
@@ -495,6 +516,7 @@ export function buatDesa() {
     ...semak.map((d) => ({ x: d.x + 0.2, z: d.z - 0.1, y: 0.09, skala: d.skala * 2.1 })),
     ...RUMAH_WARGA.map((d) => ({ x: d.x + 0.6, z: d.z - 0.3, y: 0.09, skala: 7 })),
     { x: KAVLING.cerita.x + 0.8, z: KAVLING.cerita.z - 0.4, y: 0.09, skala: 11 },
+    { x: KAVLING.balai.x + 0.6, z: KAVLING.balai.z - 0.3, y: 0.09, skala: 9 },
     { x: 1.2, z: -0.6, y: 0.09, skala: 17 },
   ];
   grup.add(buatKembar(cakram(0.5, 14), new THREE.MeshBasicMaterial({
@@ -655,8 +677,7 @@ export function buatDesa() {
     return new THREE.Mesh(j.bentuk(), new THREE.MeshBasicMaterial({ vertexColors: true }));
   };
   const rumahku = new THREE.Group();
-  rumahku.position.set(KAVLING.desaku.x, 0, KAVLING.desaku.z);
-  rumahku.rotation.y = PUTAR_RUMAHKU;
+  rumahku.visible = false; // muncul di petaknya sendiri setelah menjadi warga
   const lantaiAtas = new THREE.Group();
   lantaiAtas.position.y = TINGGI_ATAP;
   lantaiAtas.add(jadikan(lantaiDua), jendelaRumah(0.55, 0.55));
@@ -691,11 +712,14 @@ export function buatDesa() {
   const warnaAtap = WARNA_ATAP.map((w) => new THREE.Color(w.kode));
 
   function aturKampung(rumah) {
+    const petakku = PETAK_TETANGGA[rumah.find((r) => r.milikku)?.petak];
+    rumahku.visible = Boolean(petakku);
+    if (petakku) rumahku.position.set(petakku.x, 0, petakku.z);
     for (const { kembar, bahan, ada, y } of bagianTetangga) {
       let n = 0;
       PETAK_TETANGGA.forEach((k, i) => {
         const r = rumah.find((d) => d.petak === i);
-        if (!ada(r)) return;
+        if (r?.milikku || !ada(r)) return; // rumah sendiri digambar terpisah, lengkap dengan perancahnya
         letakkan(kembar, n, { ...k, y: y?.(r) ?? 0 });
         if (bahan) kembar.setColorAt(n, warnaAtap[r.atap] ?? warnaAtap[0]);
         n += 1;
@@ -850,7 +874,7 @@ export function buatDesa() {
     bundar(2.2, KAVLING.gerbang.z, 0.9),
     bundar(PETAK.x, PETAK.z, PETAK.jari + 0.2),
     bundar(KAVLING.kebun.x, KAVLING.kebun.z - 3.3, 1.4),
-    bundar(KAVLING.desaku.x, KAVLING.desaku.z, 2.7),
+    bundar(KAVLING.balai.x, KAVLING.balai.z, 2.7),
     bundar(KOLAM.x, KOLAM.z, KOLAM.jari + 0.3),
     bundar(SAWAH.x, SAWAH.z, 4.3),
     ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 1.9)),
@@ -868,7 +892,7 @@ export function buatDesa() {
     masjid: { x: 0, z: 6.6 },
     cerita: depan(KAVLING.cerita, 0.2, 4.6), // di sela tiang lentera dan papan
     kebun: { x: KAVLING.kebun.x - 5, z: KAVLING.kebun.z - 0.4 },
-    desaku: depan(KAVLING.desaku, PUTAR_RUMAHKU, 3.6),
+    balai: depan(KAVLING.balai, PUTAR_BALAI, 3.6),
     kampung: { x: -1.6, z: 45.4 },
     ...Object.fromEntries(PETAK_TETANGGA.map((k, i) => [`tetangga${i}`, { x: k.x, z: k.z + 3.6 }])),
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 3 }])),

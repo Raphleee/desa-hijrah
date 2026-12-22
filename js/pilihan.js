@@ -22,7 +22,7 @@ export const LETAK_KAMBING = [
   { x: 19.2, z: 13.8, petunjuk: 'di dekat sawah' },
   { x: -21, z: -2, petunjuk: 'di belakang Rumah Cerita' },
   { x: 7, z: 19.5, petunjuk: 'di luar gerbang' },
-  { x: -19.8, z: -12, petunjuk: 'di samping rumahmu' },
+  { x: -19.8, z: -12, petunjuk: 'di samping Balai Warga' },
 ];
 export const LETAK_EMBER = { x: 9.4, z: -10.5 };
 
@@ -38,13 +38,18 @@ export function tugasUntuk(hari) {
   };
 }
 
-/* ---------- Kampung Tetangga (dipakai juga oleh server) ---------- */
+/* ---------- Perumahan Warga (dipakai juga oleh server) ---------- */
 
-export const NAMA_RUMAH = ['Kurma', 'Zaitun', 'Delima', 'Melati', 'Anggur', 'Padi', 'Kenanga', 'Cemara'];
+// Satu blok berisi 12 rumah. Kalau semua nama sudah terpakai, lanjut ke "Zaitun 2".
+const NAMA_BLOK = ['Zaitun', 'Kurma', 'Delima', 'Anggur', 'Tin', 'Melati', 'Kenanga', 'Cemara', 'Padi', 'Mawar'];
+export function namaBlok(nomor) {
+  const putaran = Math.floor((nomor - 1) / NAMA_BLOK.length);
+  return NAMA_BLOK[(nomor - 1) % NAMA_BLOK.length] + (putaran ? ` ${putaran + 1}` : '');
+}
 export const SALAM_TETANGGA = ['Assalamu’alaikum!', 'Rumahmu bagus!', 'Semangat, ya!', 'Semoga harimu menyenangkan!'];
-export const JUMLAH_PETAK = 12; // rumah per kampung, sama dengan PETAK_TETANGGA di desa.js
+export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di desa.js
 
-// Bentuk daratan: pulau desa, pulau kampung, dan jembatan di antaranya.
+// Bentuk daratan: pulau desa, pulau perumahan, dan jembatan di antaranya.
 export const JARI_DESA = 34;
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
 export function diDarat(x, z, tepi = 0) {
