@@ -154,6 +154,36 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 
 #hitung-kegiatan { margin-left: 4px; font-weight: 400; }
 
+/* Analog: hanya muncul di perangkat dengan layar sentuh. */
+#analog { display: none; }
+
+@media (any-pointer: coarse) {
+  #analog {
+    position: fixed;
+    left: var(--jarak);
+    bottom: calc(var(--jarak) + 70px + env(safe-area-inset-bottom));
+    display: grid;
+    place-items: center;
+    width: 128px;
+    height: 128px;
+    border: 3px solid rgb(255 249 236 / 75%);
+    border-radius: 50%;
+    background: rgb(33 55 61 / 32%);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #analog span {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--kertas);
+    box-shadow: 0 3px 10px rgb(12 32 44 / 40%);
+    pointer-events: none;
+  }
+}
+
 /* Papan nama: area sentuh 48 px, tampilan lebih ramping. */
 .label {
   position: fixed;
@@ -178,8 +208,8 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .label-tugas { z-index: 1; }
 .label-tugas span { background: var(--lentera); font-weight: 700; }
 
-.label, .judul, .kontrol, .bilah { transition: opacity 0.25s; }
-.popup-terbuka :is(.label, .judul, .kontrol, .bilah) { opacity: 0; pointer-events: none; }
+.label, .judul, .kontrol, .bilah, #analog { transition: opacity 0.25s; }
+.popup-terbuka :is(.label, .judul, .kontrol, .bilah, #analog) { opacity: 0; pointer-events: none; }
 
 /* ---------- Popup ---------- */
 
@@ -357,7 +387,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 
 /* ---------- Versi daftar ---------- */
 
-.mode-daftar :is(#kanvas, #label, .kontrol, .bilah) { display: none; }
+.mode-daftar :is(#kanvas, #label, .kontrol, .bilah, #analog) { display: none; }
 .mode-daftar { display: flex; flex-direction: column; }
 .mode-daftar .judul { position: relative; top: 0; left: 0; right: 0; padding: calc(var(--jarak) + env(safe-area-inset-top)) var(--jarak) var(--jarak); }
 
