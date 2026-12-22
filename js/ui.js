@@ -2,7 +2,7 @@
 
 import { nomorHari, tanggalLokal } from './progres.js';
 import {
-  JENIS_TOKOH, RUPA_AWAL, SALAM_TETANGGA, TAHAP_RUMAH, TAMBAHAN, WARGA, WARNA_ATAP, WARNA_BAJU, namaBlok, tugasUntuk,
+  CERITA_MULAI, JENIS_TOKOH, RUPA_AWAL, SALAM_TETANGGA, TAHAP_RUMAH, TAMBAHAN, WARGA, WARNA_ATAP, WARNA_BAJU, namaBlok, tugasUntuk,
 } from './pilihan.js';
 
 const PENANDA_ISI = '[ISI'; // awal teks yang belum diisi
@@ -74,7 +74,7 @@ async function ambil(berkas, olah) {
 }
 
 export async function muatData() {
-  const [konfigurasi, video, soal, sapaan] = await Promise.all([
+  const [konfigurasi, video, soal, sapaan, cerita] = await Promise.all([
     ambil('data/konfigurasi.json', (isi) => {
       const f = 'data/konfigurasi.json';
       const doa = periksaBaris(isi?.doaHarian, `${f} (doaHarian)`, ['id', 'judul', 'arab', 'latin', 'arti', 'sumber']);
@@ -103,9 +103,22 @@ export async function muatData() {
       return null;
     })),
     ambil('data/sapaan.json', (isi) => periksaBaris(isi, 'data/sapaan.json', ['id', 'tanya', 'teks', 'belum'])),
+    ambil('data/cerita.json', (isi) => periksaBaris(isi, 'data/cerita.json', ['id', 'judul'], (b) => {
+      if (!Array.isArray(b.video) || !b.video.length || !b.video.every(terisi)) return 'video harus berisi minimal satu id video';
+      if (b.mulai !== undefined && !tanggalSah(b.mulai)) return 'mulai harus berbentuk YYYY-MM-DD';
+      return null;
+    })),
   ]);
-  video.baik.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
-  return { konfigurasi, video, soal, sapaan };
+  // Urutan asli dipakai untuk episode. Di rak "Baru", yang tertulis belakangan dianggap lebih baru.
+  video.urut = [...video.baik];
+  video.baik.reverse().sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  // Id video yang salah ketik dicatat, supaya mudah dicari.
+  if (!video.gagal) {
+    const ada = new Set(video.baik.map((v) => v.id));
+    for (const c of cerita.baik) for (const id of c.video) if (!ada.has(id)) cerita.masalah.push(`data/cerita.json, "${c.id}": video "${id}" tidak ada di data/video.json.`);
+    for (const s of soal.baik) if (terisi(s.video) && !ada.has(s.video)) soal.masalah.push(`data/soal.json, "${s.id}": video "${s.video}" tidak ada di data/video.json.`);
+  }
+  return { konfigurasi, video, soal, sapaan, cerita };
 }
 
 /* ---------- Pembuat elemen ---------- */
@@ -153,9 +166,12 @@ const SALAM_TAMU = [
   'Mau tinggal di sini? Daftar saja di Balai Warga.',
 ];
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
+const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
+const KOTAK_KETIK = ['nama-rumah', 'kode-pulih'];
+const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
 export function buatUI({ data, progres, dunia, tetangga }) {
-  const { konfigurasi, video, soal, sapaan } = data;
+  const { konfigurasi, video, soal, sapaan, cerita } = data;
 
   const popup = document.getElementById('popup');
   const isiPopup = document.getElementById('isi-popup');
@@ -172,6 +188,11 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   let gantiNama = false; // sedang mengganti nama rumah
   let namaKetik = ''; // nama rumah yang sedang diketik
   let salahNama = ''; // alasan nama ditolak
+  let kodeTampil = false; // kode pemulihan sedang diperlihatkan
+  let isiKode = false; // sedang mengisi kode pemulihan
+  let kodeKetik = '';
+  let salahKode = '';
+  let rak = 'baru'; // rak video yang sedang dipilih
   let tetanggaDipilih = 0; // nomor kavling yang sedang dikunjungi
   let sibuk = false; // menunggu jawaban server
   let jedaToast;
@@ -181,6 +202,24 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   // Doa yang isinya belum lengkap tidak ditampilkan ke pengunjung.
   const doaSiap = (konfigurasi.doa ?? []).filter((d) => ![d.arab, d.latin, d.arti, d.sumber].some((x) => x.trim().startsWith(PENANDA_ISI)));
   const giliran = (isi) => (isi.length ? isi[nomorHari() % isi.length] : null);
+  // Cerita minggu ini berganti tiap Senin. "mulai" di cerita.json mendahulukan satu cerita untuk minggu itu.
+  const mingguKe = (hari) => Math.floor((hari + 3) / 7);
+  const hariDari = (tanggal) => Date.parse(`${tanggal}T00:00:00Z`) / 86400000;
+  function ceritaMingguIni() {
+    const siap = cerita.baik.filter((c) => soal.baik.some((s) => c.video.includes(s.video)));
+    if (!siap.length) return null;
+    const minggu = mingguKe(nomorHari());
+    const urut = minggu - mingguKe(hariDari(CERITA_MULAI));
+    return siap.findLast((c) => c.mulai && mingguKe(hariDari(c.mulai)) === minggu)
+      ?? siap[((urut % siap.length) + siap.length) % siap.length];
+  }
+  function soalUntukHariIni() {
+    const c = ceritaMingguIni();
+    if (!c) return giliran(soal.baik);
+    const isi = soal.baik.filter((s) => c.video.includes(s.video));
+    return isi[((nomorHari() + 3) % 7) % isi.length];
+  }
+
   const tugas = () => ({ ...tugasUntuk(nomorHari()), langkah: progres.langkahBantu });
 
   function kabari(teks) {
@@ -217,6 +256,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   const bentukRumahku = () => ({ tahap: progres.rumah, tambahan: progres.tambahan, atap: progres.rupa.atap });
 
   async function kabarkanRumah() {
+    tetangga.titipkan(progres.titipan);
     if (await tetangga.kabarkan(bentukRumahku())) await muatKampung(tetangga.data?.kampung);
   }
 
@@ -291,6 +331,73 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   }
 
   const catatSalah = (kabar) => { salahNama = kabar; };
+
+  /* ---------- Kode pemulihan ---------- */
+
+  const mintaKode = () => denganServer(
+    () => tetangga.buatKode(progres.titipan),
+    () => { kodeTampil = true; return 'Kodenya sudah jadi. Simpan baik-baik, ya.'; },
+  );
+
+  async function salinKode() {
+    try {
+      await navigator.clipboard.writeText(tetangga.kode);
+      kabari('Kode sudah disalin.');
+    } catch {
+      kabari('Tidak bisa menyalin. Tulis kodenya di kertas, ya.');
+    }
+  }
+
+  function bagianKode() {
+    const { kode } = tetangga;
+    return el('section', {},
+      el('h3', {}, 'Kode pemulihan'),
+      !kode && el('p', {}, 'Kalau ganti HP atau data browser terhapus, kode ini mengembalikan rumah dan bahanmu.'),
+      !kode && el('button', { type: 'button', kelas: 'utama', id: 'buat-kode', klik: mintaKode }, 'Buat kode'),
+      kode && !kodeTampil && el('button', { type: 'button', kelas: 'pilih', id: 'lihat-kode', klik: () => { kodeTampil = true; gambar('salin-kode'); } }, 'Lihat kode'),
+      kode && kodeTampil && [
+        el('p', { kelas: 'kode' }, kode),
+        el('p', {}, 'Tulis di kertas atau minta orang tua menyimpannya. Siapa pun yang tahu kode ini bisa mengambil rumahmu, jadi jangan dibagikan.'),
+        el('div', { kelas: 'dua' },
+          el('button', { type: 'button', kelas: 'utama', id: 'salin-kode', klik: salinKode }, 'Salin kode'),
+          el('button', { type: 'button', kelas: 'pilih', klik: () => { kodeTampil = false; gambar('lihat-kode'); } }, 'Sembunyikan')),
+        el('button', { type: 'button', kelas: 'tombol-teks', klik: mintaKode }, 'Ganti dengan kode baru'),
+      ]);
+  }
+
+  // Untuk tamu yang dulu sudah punya rumah.
+  function bagianPulihkan() {
+    if (!isiKode) return el('button', { type: 'button', kelas: 'tombol-teks', id: 'punya-kode', klik: () => { isiKode = true; gambar('kode-pulih'); } }, 'Punya kode pemulihan?');
+    const kotak = el('input', {
+      id: 'kode-pulih', type: 'text', maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+      enterkeyhint: 'done', placeholder: 'XXXX-XXXX-XXXX',
+    });
+    kotak.value = kodeKetik;
+    kotak.addEventListener('input', () => { kodeKetik = kotak.value; });
+    const formulir = el('form', { kelas: 'formulir-nama' },
+      el('label', { for: 'kode-pulih' }, 'Kode pemulihan'),
+      kotak,
+      (progres.rumah > 0 || progres.bahan > 0) && el('p', { kelas: 'keterangan' }, 'Rumah dan bahan di perangkat ini akan diganti dengan yang tersimpan bersama kode.'),
+      salahKode && el('p', { kelas: 'masalah', role: 'alert' }, salahKode),
+      el('button', { type: 'submit', kelas: 'utama lebar' }, 'Kembalikan rumahku'),
+      el('button', { type: 'button', kelas: 'batal', klik: () => { isiKode = false; kodeKetik = ''; salahKode = ''; gambar('punya-kode'); } }, 'Tidak jadi'));
+    formulir.addEventListener('submit', (e) => {
+      e.preventDefault();
+      salahKode = '';
+      denganServer(
+        () => tetangga.pulihkan(kodeKetik, progres.pulihkan),
+        () => {
+          isiKode = false;
+          kodeKetik = '';
+          dunia?.aturRupa(progres.rupa);
+          menjadiWarga();
+          return `Selamat datang kembali, ${warga().nama}!`;
+        },
+        (kabar) => { salahKode = kabar; },
+      );
+    });
+    return formulir;
+  }
 
   const daftarWarga = (nama) => denganServer(
     () => tetangga.gabung(nama, bentukRumahku()),
@@ -448,20 +555,22 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   /* ---------- Bagian kecil yang dipakai panel ---------- */
 
   function soalHariIni() {
-    const s = giliran(soal.baik);
-    if (!s) return null;
-    if (!warga()) return ajakanDaftar('Warga bisa menjawab pertanyaan kisah dan mendapat bahan bangunan setiap hari.');
     const jawaban = progres.soal;
+    const s = jawaban ? soal.baik.find((b) => b.id === jawaban.id) : soalUntukHariIni();
+    if (!warga()) return soal.baik.length > 0 && ajakanDaftar('Warga bisa menjawab pertanyaan kisah dan mendapat bahan bangunan setiap hari.');
+    if (!s) return jawaban && el('p', { kelas: 'tukang' }, 'Kamu sudah menjawab hari ini. Besok ada pertanyaan baru.');
+    const asal = video.baik.find((v) => v.id === s.video);
     if (!jawaban) {
       return el('section', { kelas: 'soal' },
-        el('h3', {}, 'Pertanyaan hari ini'),
-        el('p', {}, s.tanya),
+        el('h3', {}, 'Misi hari ini'),
+        el('p', {}, el('strong', {}, s.tanya)),
+        asal && el('p', { kelas: 'keterangan' }, `Petunjuknya ada di “${asal.judul}”. Kalau sudah tahu, langsung jawab saja.`),
         el('div', { kelas: 'pilihan' }, s.pilihan.map((teks, i) => el('button', {
           type: 'button',
           kelas: 'pilih',
           klik: () => {
             const benar = i + 1 === s.jawaban;
-            progres.jawabSoal(i + 1, benar);
+            progres.jawabSoal(s.id, i + 1, benar);
             sinkron();
             gambar('hasil-soal');
             kabari(benar ? 'Benar! Kamu mendapat 1 bahan.' : 'Belum tepat. Besok ada pertanyaan baru.');
@@ -474,6 +583,55 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       el('p', {}, s.tanya),
       el('p', {}, el('strong', {}, `Jawaban: ${s.pilihan[s.jawaban - 1]}. `), s.penjelasan),
       el('p', { kelas: 'keterangan' }, `Sumber: ${s.sumber}`));
+  }
+
+  // Yang dicatat hanya "pernah dibuka". Web tidak bisa tahu videonya ditonton atau tidak.
+  function daftarVideo(isi) {
+    return el('ul', { kelas: 'video' }, isi.map((v) => el('li', {},
+      el('a', {
+        href: v.youtubeUrl,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        klik: () => {
+          progres.tandaiDibuka(v.id);
+          setTimeout(() => { if (panelAktif === 'cerita' || modeDaftar) gambar(); }, 400);
+        },
+      },
+      el('span', { kelas: 'putar', 'aria-hidden': 'true' }),
+      el('span', { kelas: 'teks-video' },
+        el('strong', {}, v.judul),
+        el('small', {}, `${tanggalIndonesia(v.tanggal)} · ${progres.dibuka.includes(v.id) ? 'sudah pernah dibuka' : 'buka di YouTube'}`))))));
+  }
+
+  function ceritaPilihan() {
+    const c = ceritaMingguIni();
+    const isi = c ? c.video.map((id) => video.baik.find((v) => v.id === id)).filter(Boolean) : [];
+    return isi.length > 0 && el('section', {},
+      el('h3', {}, 'Cerita minggu ini'),
+      el('p', { kelas: 'tanya' }, c.judul),
+      daftarVideo(isi));
+  }
+
+  function rakVideo() {
+    const isiRak = {
+      baru: () => daftarVideo(video.baik.slice(0, 5)),
+      belum: () => {
+        const belum = video.baik.filter((v) => !progres.dibuka.includes(v.id));
+        return belum.length ? daftarVideo(belum) : el('p', { kelas: 'belum' }, 'Semua cerita sudah pernah kamu buka.');
+      },
+      // Urutan episode mengikuti urutan di data/video.json.
+      series: () => [...new Set(video.urut.map((v) => v.series).filter(terisi))].map((nama) => {
+        const isi = video.urut.filter((v) => v.series === nama);
+        return el('div', { kelas: 'series' }, el('h4', {}, `${nama} (${isi.length} video)`), daftarVideo(isi));
+      }),
+      lepas: () => daftarVideo(video.baik.filter((v) => !terisi(v.series))),
+    }[rak]();
+    return el('section', {},
+      el('h3', {}, 'Rak cerita'),
+      el('div', { kelas: 'dua rak', role: 'group', 'aria-label': 'Rak cerita' }, RAK.map(([id, nama]) => el('button', {
+        type: 'button', kelas: 'pilih', id: `rak-${id}`, 'aria-pressed': String(rak === id), klik: () => { rak = id; gambar(`rak-${id}`); },
+      }, nama))),
+      isiRak);
   }
 
   function barisKegiatan(judul, keterangan, selesai, tombol) {
@@ -549,8 +707,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         return [
           el('p', { kelas: 'pengantar' }, 'Tiap kegiatan memberi 1 bahan bangunan. Kumpulkan, lalu bangun rumahmu sedikit demi sedikit.'),
           el('ul', {},
-            soal.baik.length > 0 && barisKegiatan('Jawab pertanyaan kisah',
-              !s ? 'Satu pertanyaan di Rumah Cerita.' : s.benar ? 'Jawabanmu benar.' : 'Belum tepat. Coba lagi besok.',
+            soal.baik.length > 0 && barisKegiatan('Misi cerita',
+              !s ? `Jawab satu pertanyaan${ceritaMingguIni() ? ` dari cerita “${ceritaMingguIni().judul}”` : ' di Rumah Cerita'}.` : s.benar ? 'Jawabanmu benar.' : 'Belum tepat. Coba lagi besok.',
               s !== null,
               el('button', { type: 'button', kelas: 'utama', klik: () => datangi('cerita') }, 'Datangi')),
             barisKegiatan('Rawat kebun', k.sudah ? 'Kebunmu sudah dirawat.' : AKSI_KEBUN[k.aksi].ajakan, k.sudah,
@@ -644,6 +802,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             el('p', { kelas: 'pengantar' }, 'Kamu sudah terdaftar sebagai warga.'),
             el('p', { kelas: 'tanya' }, w.nama),
             el('p', {}, alamatRumah(w.kampung, w.petak)),
+            (!tetangga.kode || kodeTampil) && bagianKode(),
             !modeDaftar && el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Pulang ke rumahku'),
             !modeDaftar && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('kegiatan') }, 'Lihat kegiatan hari ini'),
           ];
@@ -659,8 +818,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         return [
           el('p', { kelas: 'pengantar' }, 'Daftar gratis untuk mendapat rumah di perumahan dan membuka kegiatan harian.'),
           (progres.rumah > 0 || progres.bahan > 0) && el('p', { kelas: 'keterangan' }, 'Bahan dan rumah yang sudah kamu bangun tetap ada setelah mendaftar.'),
-          formulirNama('Daftar', daftarWarga),
-          el('p', { kelas: 'keterangan' }, 'Blok dan nomor rumah dipilihkan. Pengunjung lain bisa melihat nama rumah, bentuk rumah, dan warna atapmu. Rumah yang tidak dibuka 90 hari akan dihapus.'),
+          !isiKode && formulirNama('Daftar', daftarWarga),
+          bagianPulihkan(),
+          !isiKode && el('p', { kelas: 'keterangan' }, 'Blok dan nomor rumah dipilihkan. Pengunjung lain bisa melihat nama rumah, bentuk rumah, dan warna atapmu. Rumah yang tidak dibuka 90 hari akan dihapus.'),
           ...lanjutan,
         ];
       },
@@ -725,16 +885,11 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     cerita: {
       judul: 'Rumah Cerita',
       isi: () => [
+        ceritaPilihan(),
         soalHariIni(),
-        kotakMasalah(soal.masalah),
-        el('h3', {}, 'Tonton ceritanya'),
+        kotakMasalah([...cerita.masalah, ...soal.masalah]),
         video.baik.length
-          ? el('ul', { kelas: 'video' }, video.baik.map((v) => el('li', {},
-            el('a', { href: v.youtubeUrl, target: '_blank', rel: 'noopener noreferrer' },
-              el('span', { kelas: 'putar', 'aria-hidden': 'true' }),
-              el('span', { kelas: 'teks-video' },
-                el('strong', {}, v.judul),
-                el('small', {}, `${tanggalIndonesia(v.tanggal)} · buka di YouTube`))))))
+          ? rakVideo()
           : !video.masalah.length && el('p', { kelas: 'belum' }, 'Belum ada cerita. Tunggu cerita berikutnya, ya.'),
         kotakMasalah(video.masalah),
         konfigurasi.linkChannel && el('a', {
@@ -793,9 +948,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             progres.rumah >= t.syarat && tombolBangun(t.id))))),
         !modeDaftar && progres.rumah >= 1 && pilihWarna('Warna atap', 'atap', WARNA_ATAP),
         ...(modeDaftar ? [] : pilihTokoh()),
+        bagianKode(),
         bagianGantiNama(),
         !progres.bisaSimpan && el('p', { kelas: 'masalah' }, 'Browser ini tidak mengizinkan penyimpanan. Progres akan hilang saat halaman ditutup.'),
-        el('p', { kelas: 'keterangan' }, 'Bahan bangunan hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini saja. Yang terlihat orang lain hanya nama rumah, bentuk rumah, dan warna atapmu.'),
+        el('p', { kelas: 'keterangan' }, 'Bahan bangunan hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, dan warna atapmu.'),
         mintaReset
           ? el('div', { kelas: 'yakin' },
             el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
@@ -886,7 +1042,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     // Rumahnya bisa sudah terhapus di server selagi popupnya terbuka.
     if (panel[panelAktif]?.khususWarga && !warga()) panelAktif = 'balai';
     // Kotak nama yang sedang diketik tidak boleh kehilangan fokus saat popup digambar ulang.
-    if (!idFokus && document.activeElement?.id === 'nama-rumah') idFokus = 'nama-rumah';
+    if (!idFokus && sedangMengetik()) idFokus = document.activeElement.id;
     if (modeDaftar) {
       const gulir = daftar.scrollTop;
       daftar.replaceChildren(...Object.entries(panel).filter(([, p]) => !p.hanya3D && (!p.khususWarga || warga())).map(([id, p]) => el('section', { kelas: 'kartu', 'aria-labelledby': `judul-${id}` },
@@ -911,6 +1067,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     gantiNama = false;
     namaKetik = '';
     salahNama = '';
+    kodeTampil = false;
+    isiKode = false;
+    kodeKetik = '';
+    salahKode = '';
     panelAktif = id;
     gambar();
     isiPopup.scrollTop = 0;
@@ -984,7 +1144,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   // Rumah tetangga disegarkan tiap menit, hanya saat kampungnya sedang dilihat.
   setInterval(() => {
-    if (document.hidden || sibuk || mintaPindah || document.activeElement?.id === 'nama-rumah') return;
+    if (document.hidden || sibuk || mintaPindah || sedangMengetik()) return;
     if (panelAktif === 'kampung' || (!modeDaftar && dunia?.diKampung())) muatKampung(tetangga.data?.kampung);
   }, 60000);
 

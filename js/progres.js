@@ -10,13 +10,14 @@ const kosong = () => ({
   cahaya: 0, // lentera yang menyala, dari sapaan harian
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
-  soal: null, // { tanggal, pilihan, benar }
+  soal: null, // { tanggal, id, pilihan, benar }
   kebun: { fase: 0, tanggal: null, panen: 0 }, // fase 0 kosong, 1 ditanam, 2 disiram
   bantu: null, // { tanggal, langkah }: 1 mencari, 2 mengantar, 3 selesai
   rumah: 0, // nomor tahap di TAHAP_RUMAH
   tambahan: [],
   bangun: null, // { id, tanggal }: selesai saat tanggalnya berganti
   rupa: null,
+  dibuka: [], // id video yang pernah dibuka, tidak pernah dikirim ke mana pun
 });
 
 // Tanggal menurut jam HP, misalnya "2026-12-22". Sengaja bukan UTC.
@@ -30,19 +31,21 @@ export function nomorHari(waktu = new Date()) {
   return Math.floor(Date.UTC(waktu.getFullYear(), waktu.getMonth(), waktu.getDate()) / 86400000);
 }
 
-// Data rusak atau diubah orang tidak boleh membuat desa error.
-function rapikan(m) {
+// Data rusak atau diubah orang tidak boleh membuat desa error. Dipakai juga oleh server.
+export function rapikan(m) {
   const hasil = kosong();
   if (!m || typeof m !== 'object') return hasil;
   const bilangan = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
   const tanggal = (t) => (POLA_TANGGAL.test(t) ? t : null);
+  const idSah = (id) => typeof id === 'string' && id.length <= 40;
 
   hasil.cahaya = bilangan(m.cahaya ?? m.total); // "total" dari versi pertama
   hasil.sapaan = tanggal(m.sapaan);
   hasil.bahan = bilangan(m.bahan);
   if (tanggal(m.soal?.tanggal)) {
-    hasil.soal = { tanggal: m.soal.tanggal, pilihan: bilangan(m.soal.pilihan), benar: m.soal.benar === true };
+    hasil.soal = { tanggal: m.soal.tanggal, id: idSah(m.soal.id) ? m.soal.id : null, pilihan: bilangan(m.soal.pilihan), benar: m.soal.benar === true };
   }
+  if (Array.isArray(m.dibuka)) hasil.dibuka = m.dibuka.filter(idSah).slice(-500);
   if (m.kebun && typeof m.kebun === 'object') {
     hasil.kebun = { fase: Math.min(2, bilangan(m.kebun.fase)), tanggal: tanggal(m.kebun.tanggal), panen: bilangan(m.kebun.panen) };
   }
@@ -56,6 +59,13 @@ function rapikan(m) {
     hasil.rupa = { jenis: r.jenis, baju: r.baju, atap: r.atap };
   }
   return hasil;
+}
+
+// Bagian yang boleh dititipkan ke server bersama kode pemulihan.
+// Sapaan ibadah, lentera, dan daftar tontonan tetap di perangkat pengunjung.
+export function bagianTitipan(m) {
+  const { cahaya, sapaan, dibuka, ...titipan } = rapikan(m);
+  return titipan;
 }
 
 export function buatProgres() {
@@ -100,6 +110,8 @@ export function buatProgres() {
     get sapaanSudah() { return hariIni(data.sapaan); },
     get soal() { return soalHariIni(); },
     get langkahBantu() { return langkahBantu(); },
+    get dibuka() { return data.dibuka; },
+    get titipan() { return bagianTitipan(data); },
     get kebun() {
       const { fase, tanggal, panen } = data.kebun;
       const sudah = hariIni(tanggal);
@@ -126,9 +138,22 @@ export function buatProgres() {
       return true;
     },
 
-    jawabSoal(pilihan, benar) {
+    tandaiDibuka(id) {
+      if (data.dibuka.includes(id)) return;
+      data.dibuka.push(id);
+      simpan();
+    },
+
+    // Isi dari kode pemulihan menggantikan rumah dan bahan di perangkat ini.
+    pulihkan(titipan) {
+      const { cahaya, sapaan, dibuka } = data;
+      data = { ...rapikan(titipan), cahaya, sapaan, dibuka };
+      simpan();
+    },
+
+    jawabSoal(id, pilihan, benar) {
       if (soalHariIni()) return false;
-      data.soal = { tanggal: tanggalLokal(), pilihan, benar };
+      data.soal = { tanggal: tanggalLokal(), id, pilihan, benar };
       if (benar) data.bahan += 1;
       simpan();
       return true;

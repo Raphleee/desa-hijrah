@@ -42,6 +42,9 @@ export function tugasUntuk(hari) {
 
 // Satu blok berisi 12 rumah. Kalau semua nama sudah terpakai, lanjut ke "Zaitun 2".
 const NAMA_BLOK = ['Zaitun', 'Kurma', 'Delima', 'Anggur', 'Tin', 'Melati', 'Kenanga', 'Cemara', 'Padi', 'Mawar'];
+// Senin saat cerita pertama di data/cerita.json tampil. Setelah itu cerita berganti tiap Senin.
+export const CERITA_MULAI = '2026-12-21';
+
 export function namaBlok(nomor) {
   const putaran = Math.floor((nomor - 1) / NAMA_BLOK.length);
   return NAMA_BLOK[(nomor - 1) % NAMA_BLOK.length] + (putaran ? ` ${putaran + 1}` : '');

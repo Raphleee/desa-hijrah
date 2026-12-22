@@ -5,10 +5,14 @@ import { JUMLAH_PETAK } from './pilihan.js';
 
 const KUNCI = 'desa-hijrah-tetangga-v1';
 const KUNCI_WARGA = 'desa-hijrah-warga-v1';
+const KUNCI_KODE = 'desa-hijrah-kode-v1';
 
 export function buatTetangga(alamat) {
   let kunci = null; // tanda pemilik rumah, hanya ada di perangkat ini
   let warga = null; // { nama, kampung, petak }, diingat supaya tetap warga saat server istirahat
+  let kode = null; // kode pemulihan, kalau sudah dibuat
+  let tertitip = ''; // progres terakhir yang dititipkan
+  let antrean = Promise.resolve();
   let status = 'memuat'; // memuat, buka, istirahat
   let data = null;
   let terkirim = '';
@@ -17,6 +21,7 @@ export function buatTetangga(alamat) {
 
   try {
     kunci = localStorage.getItem(KUNCI);
+    if (kunci) kode = localStorage.getItem(KUNCI_KODE);
     const w = kunci && JSON.parse(localStorage.getItem(KUNCI_WARGA));
     if (w && typeof w.nama === 'string' && Number.isInteger(w.kampung) && w.kampung > 0 && Number.isInteger(w.petak) && w.petak >= 0 && w.petak < JUMLAH_PETAK) warga = w;
   } catch { /* penyimpanan diblokir atau rusak: tetap bisa melihat-lihat */ }
@@ -29,10 +34,22 @@ export function buatTetangga(alamat) {
     } catch { /* berlaku sampai halaman ditutup */ }
   }
 
+  function ingatKode(baru) {
+    kode = baru;
+    tertitip = '';
+    try {
+      if (baru) localStorage.setItem(KUNCI_KODE, baru);
+      else localStorage.removeItem(KUNCI_KODE);
+    } catch { /* berlaku sampai halaman ditutup */ }
+  }
+
   function simpanKunci(baru) {
     kunci = baru;
     terkirim = '';
-    if (!baru) ingatWarga(null);
+    if (!baru) {
+      ingatWarga(null);
+      ingatKode(null);
+    }
     try {
       if (baru) localStorage.setItem(KUNCI, baru);
       else localStorage.removeItem(KUNCI);
@@ -85,6 +102,7 @@ export function buatTetangga(alamat) {
     tandaiMemuat() { status = 'memuat'; },
     get aku() { return data?.aku ?? null; },
     get warga() { return warga; }, // null berarti tamu
+    get kode() { return kode; },
 
     async muat(kampung) {
       const nomor = ++urutan;
@@ -135,6 +153,36 @@ export function buatTetangga(alamat) {
         periksaHilang(galat);
         return false;
       }
+    },
+
+    // Membuat kode pemulihan. Kode lama langsung tidak berlaku.
+    async buatKode(progres) {
+      const hasil = await minta('POST', 'kode', { progres });
+      ingatKode(hasil.kode);
+      tertitip = JSON.stringify(progres);
+    },
+
+    // Memperbarui titipan, hanya kalau warga pernah membuat kode. Dikirim berurutan.
+    titipkan(progres) {
+      const teks = JSON.stringify(progres);
+      if (!kode || !data?.aku || teks === tertitip) return;
+      tertitip = teks;
+      antrean = antrean.then(() => minta('PUT', 'progres', { progres })).catch((galat) => {
+        tertitip = '';
+        periksaHilang(galat);
+      });
+    },
+
+    // Rumah pindah ke perangkat ini. Progres dipasang dulu, baru kuncinya disimpan.
+    async pulihkan(kodeKetik, pasangProgres) {
+      const { kunci: baru, kode: kodeRapi, progres, ...hasil } = await minta('POST', 'pulih', { kode: kodeKetik });
+      urutan += 1;
+      pasangProgres(progres);
+      simpanKunci(baru);
+      ingatKode(kodeRapi);
+      ingatWarga(hasil.aku);
+      data = hasil;
+      status = 'buka';
     },
 
     async sapa(petak, salam) {
