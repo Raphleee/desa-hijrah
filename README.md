@@ -81,6 +81,10 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Sepeda (60 koin di Pasar) membuat tokoh hampir dua kali lebih cepat.
 - Isi rumah: 14 perabot, sebagian dibeli dengan koin, sebagian dibuat dari papan, besi, dan mutiara. Paling banyak 40. Ruangannya membesar mengikuti tahap rumah. Tetangga boleh bertamu dan melihat isinya.
 - Hasil kerja diolah di Bengkel. Tiap profesi membuat barang yang berbeda, jadi warga saling membutuhkan.
+- Tas (pojok kanan atas) memuat semua barang, dari mana didapat, dan gunanya. Daftarnya disusun otomatis dari `js/usaha.js`.
+- Beras dan ikan asin menambah 2 tenaga, bekal 5 tenaga. Paling banyak 3 kali makan sehari. Dapur yang terpasang di dalam rumah menambah 1 tenaga tiap makan.
+- 2 papan + 1 besi bisa dirakit di Bengkel menjadi 1 bahan bangunan, paling banyak 2 kali sehari.
+- Saat bekerja tokoh memegang alat dan bergerak sesuai tempatnya. Warga lain yang online ikut melihatnya. Kalau HP memakai mode kurangi gerakan, hasilnya langsung diberikan.
 - Lapak warga: penjual menentukan harga (1 sampai 200 koin), paling banyak 5 titipan. Yang tidak laku 14 hari kembali ke gudang. Pedagang desa selalu membeli dan menjual dengan harga tetap.
 - Lomba blok: poin dari misi benar (3), studi kasus benar (5), balok proyek (2), dan barang olahan yang disumbangkan (1, paling banyak 5 sehari). Mulai lagi tiap Senin. Yang dibandingkan rata-rata tiap blok, dan baru tampil kalau ada dua blok berisi minimal 3 rumah.
 - Pulau Jelajah dicapai dengan perahu dari Dermaga. Isinya Pantai Mutiara dan Gua Teka-teki, yang soalnya diambil dari `data/soal.json`.

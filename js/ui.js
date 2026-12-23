@@ -285,6 +285,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   // Menyamakan desa 3D dan bilah bawah dengan status warga.
   function sinkronWarga() {
+    usaha.tulisStatus();
     dunia?.aturSepeda(bersepeda());
     dunia?.aturProyek(tetangga.proyek);
     dunia?.aturTugas(warga() ? tugas() : null);
@@ -328,6 +329,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         if (!sedangMengetik() && (modeDaftar || PANEL_USAHA.includes(panelAktif))) gambar();
       },
       tutup: () => popup.close(),
+      mulaiKerja(id) {
+        setelahTutup = () => usaha.mulaiKerja(id);
+        popup.close();
+      },
       namaTahap: (n) => TAHAP_RUMAH[n].nama,
       // Tujuan di perumahan hanya benar kalau blok sendiri yang sedang tampil.
       lihatBlokku(ke) { if (ke.startsWith('tetangga') && blokTerlihat() !== warga()?.kampung) muatKampung(warga().kampung); },
@@ -365,7 +370,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       hadiahBaru = baru;
       sinkronDunia();
       usaha.ambilUlang();
-      if (modeDaftar || popup.open || ruang) kabari(baru.map((h) => `${h.koin < 0 || h.jumlah < 0 ? 'Admin desa menarik' : 'Hadiah dari admin desa:'} ${tulisHadiah(h)}.${h.pesan ? ` “${h.pesan}”` : ''}`).join(' '));
+      if (modeDaftar || popup.open || ruang || usaha.sedangBekerja) kabari(baru.map((h) => `${h.koin < 0 || h.jumlah < 0 ? 'Admin desa menarik' : 'Hadiah dari admin desa:'} ${tulisHadiah(h)}.${h.pesan ? ` “${h.pesan}”` : ''}`).join(' '));
       else buka('hadiah');
     }
     await tetangga.terimaHadiah(Math.max(...daftar.map((h) => h.id))).catch(() => {}); // kalau gagal, dikabarkan lagi nanti
@@ -474,6 +479,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   function tampilkanKampung() {
     sinkronWarga();
+    if (usaha.sedangBekerja) usaha.segarkanKerja();
     const terlihat = ['kampung', 'tetangga', 'balai', 'proyek', 'admin', ...PANEL_USAHA].includes(panelAktif);
     if (terlihat || modeDaftar) gambar();
   }
@@ -508,7 +514,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     }
     sibuk = false;
     tampilkanKampung();
-    kabari(kabar);
+    if (kabar) kabari(kabar);
   }
 
   /* ---------- Bertemu warga yang sedang online ---------- */
@@ -708,7 +714,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     const { kode } = tetangga;
     return el('section', {},
       el('h3', {}, 'Kode pemulihan'),
-      !kode && el('p', {}, 'Kalau ganti HP atau data browser terhapus, kode ini mengembalikan rumah dan bahanmu.'),
+      el('p', {}, 'Desa ini tanpa akun. Yang memegang rumahmu adalah kunci yang tersimpan di browser perangkat ini. Kalau ganti HP atau data browser terhapus, kode pemulihan memindahkan rumahmu ke perangkat baru, dan perangkat lama otomatis menjadi tamu.'),
       !kode && el('button', { type: 'button', kelas: 'utama', id: 'buat-kode', klik: mintaKode }, 'Buat kode'),
       kode && !kodeTampil && el('button', { type: 'button', kelas: 'pilih', id: 'lihat-kode', klik: () => { kodeTampil = true; gambar('salin-kode'); } }, 'Lihat kode'),
       kode && kodeTampil && [
@@ -1138,7 +1144,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       isi: () => [
         el('ul', {}, hadiahBaru.map((h) => el('li', { kelas: 'kegiatan' }, el('div', {},
           el('strong', {}, `${h.koin < 0 || h.jumlah < 0 ? 'Ditarik: ' : ''}${tulisHadiah(h)}`), h.pesan && el('small', {}, `“${h.pesan}”`))))),
-        el('p', { kelas: 'keterangan' }, 'Dari admin desa. Isinya sudah masuk ke rumah dan gudangmu.'),
+        el('p', { kelas: 'keterangan' }, 'Dari admin desa. Isinya sudah masuk ke rumah dan Tasmu.'),
         el('button', { type: 'button', kelas: 'utama lebar', id: 'tutup-hadiah', klik: () => popup.close() }, 'Baik'),
       ],
     },
@@ -1450,6 +1456,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         el('p', { kelas: 'pengantar' }, 'Rumahmu sekarang: ', el('strong', {}, TAHAP_RUMAH[progres.rumah].nama), `. Kamu punya ${progres.bahan} bahan dan ${usaha.koin()} koin.`),
         kemajuanRumah(),
         progres.rincian('rumah') && !progres.bangun && tombolBangun('rumah'),
+        progres.rincian('rumah') && !modeDaftar && el('button', { type: 'button', kelas: 'tombol-teks', id: 'ke-rakit', klik: () => datangi('bengkel') }, 'Rakit bahan dari papan dan besi'),
         !modeDaftar && !ruang && el('button', { type: 'button', kelas: 'pilih', id: 'masuk-rumah', klik: masukRumahku }, 'Masuk dan tata isi rumah'),
         admin.tombol(),
         salamHariIni(),
@@ -1471,10 +1478,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         bagianKode(),
         bagianGantiNama(),
         !progres.bisaSimpan && el('p', { kelas: 'masalah' }, 'Browser ini tidak mengizinkan penyimpanan. Progres akan hilang saat halaman ditutup.'),
-        el('p', { kelas: 'keterangan' }, 'Bahan dan koin hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini, sedangkan koin, gudang, profesi, perabot, titipan lapak, dan sumbangan untuk blokmu tercatat di server desa. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, warna atap, dan isi rumahmu, barang yang kamu titipkan di lapak, serta tokohmu dan profesinya saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
+        el('p', { kelas: 'keterangan' }, 'Bahan dan koin hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini, sedangkan koin, isi Tas, profesi, perabot, titipan lapak, dan sumbangan untuk blokmu tercatat di server desa. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, warna atap, dan isi rumahmu, barang yang kamu titipkan di lapak, serta tokohmu dan profesinya saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
         mintaReset
           ? el('div', { kelas: 'yakin' },
-            el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, koin, gudang, titipan lapak, profesi, barang Pasar, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
+            el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, koin, isi Tas, titipan lapak, profesi, barang Pasar, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
             el('button', {
               type: 'button',
               kelas: 'bahaya',
@@ -1595,6 +1602,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       document.getElementById(`judul-${id}`)?.scrollIntoView();
       return;
     }
+    usaha.hentikanKerja(true);
     mintaReset = false;
     mintaPindah = false;
     gantiNama = false;
@@ -1616,6 +1624,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   }
 
   function aturMode(keDaftar) {
+    usaha.hentikanKerja(true);
     modeDaftar = keDaftar;
     if (popup.open) popup.close();
     document.body.classList.toggle('mode-daftar', keDaftar);

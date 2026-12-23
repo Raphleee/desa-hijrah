@@ -4,6 +4,7 @@ import { buatProgres } from './progres.js';
 import { buatUI, muatData } from './ui.js';
 import { JELAJAH, JUMLAH_PETAK, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, diDarat, diJelajah } from './pilihan.js';
 import { buatTetangga } from './tetangga.js';
+import { GERAK_KERJA } from './usaha.js';
 
 const JARAK_MIN = 9;
 const JARAK_MAKS = 165;
@@ -160,7 +161,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   }, (l) => {
     l.tombol.remove();
     label.splice(label.indexOf(l), 1);
-  }, (id) => temui(id));
+  }, (id) => temui(id), Object.fromEntries(Object.entries(GERAK_KERJA).map(([id, gerak]) => [gerak, desa.kerja[id].hadap])));
   const TINGGI_LABEL = 30;
 
   function perbaruiLabel() {
@@ -631,6 +632,50 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     saatAntar();
   }
 
+  /* ---------- Bekerja: tokoh memegang alat di tempat kerjanya ---------- */
+
+  let bekerja = null; // id tempat kerja
+
+  function mulaiKerja(id) {
+    bekerja = id;
+    berhentiJalan();
+    pandangJauh = false;
+    aturLeluasa(false);
+    document.body.classList.add('sedang-kerja');
+    const k = desa.kerja[id];
+    const sempit = tegak();
+    terbangKe({
+      pusat: new THREE.Vector3(k.x + Math.sin(k.hadap) * (k.depan ?? 0.9), 0.9, k.z + Math.cos(k.hadap) * (k.depan ?? 0.9)),
+      jarak: (sempit ? 12 : 9.5) * (k.jauh ?? 1), tinggi: 1.15, arah: k.arah, gx: 0, gy: sempit ? 0.1 : 0.08,
+    }, 1000);
+    tokoh.jalanLurus(k.x, k.z, () => {
+      if (bekerja !== id) return;
+      tokoh.hadapKe(k.hadap);
+      tokoh.aturGerak(GERAK_KERJA[id], false);
+    });
+  }
+
+  // Kembali ke depan tempatnya dulu, supaya tokoh tidak tersangkut di dalam rintangan.
+  function selesaiKerja(langsung) {
+    if (!bekerja) return;
+    const p = desa.pintu[bekerja];
+    bekerja = null;
+    tokoh.aturGerak(null);
+    const beres = () => {
+      document.body.classList.remove('sedang-kerja');
+      aturLeluasa(true);
+      ikuti = true;
+      tapakLalu = '';
+      terbangKe(pandanganUtama(), 700);
+    };
+    if (langsung) {
+      tokoh.berhenti();
+      tokoh.grup.position.set(p.x, 0, p.z);
+      beres();
+    } else tokoh.jalanLurus(p.x, p.z, beres);
+    mintaGambar();
+  }
+
   const TOMBOL_ARAH = {
     ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1],
     ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
@@ -937,6 +982,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       tokoh.aturGerak(id);
       mintaGambar();
     },
+    mulaiKerja,
+    selesaiKerja,
+    ayunkanAlat: () => tokoh.mulaiAksi(),
     aturSepeda(nilai) {
       tokoh.aturSepeda(nilai);
       mintaGambar();

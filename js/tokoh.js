@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { WARNA_BAJU, diDarat, diJembatanTaman } from './pilihan.js';
-import { GERAK } from './usaha.js';
+import { GERAK, GERAK_KERJA, LAMA_KERJA } from './usaha.js';
 
 /* ---------- Peta: kotak-kotak kecil, boleh dilewati atau tidak ---------- */
 
@@ -241,6 +241,168 @@ function buatSepeda() {
   return { grup, roda };
 }
 
+/* ---------- Alat dan gerak bekerja ---------- */
+
+const KERJA = new Set(Object.values(GERAK_KERJA));
+const PANJANG_JORAN = 2;
+const LETAK_JORAN = { y: 0.92, z: 0.42 };
+const AIR = { y: -0.42, z: 3.1 }; // tempat pelampung, dihitung dari kaki pemancing
+
+// Bentuk dan warnanya dipakai bersama oleh semua tokoh.
+const simpananAlat = new Map();
+function bagianAlat(nama, buat) {
+  if (!simpananAlat.has(nama)) simpananAlat.set(nama, buat());
+  return simpananAlat.get(nama);
+}
+const balokAlat = (x, y, z) => bagianAlat(`b${x},${y},${z}`, () => new THREE.BoxGeometry(x, y, z));
+const warnaAlat = (kode) => bagianAlat(kode, () => bahan(kode));
+
+function buatAlat(id, grup, tangan) {
+  const semua = [];
+  const taruh = (bentuk, warna, [x, y, z], induk = grup) => {
+    const m = new THREE.Mesh(bentuk, warnaAlat(warna));
+    m.position.set(x, y, z);
+    induk.add(m);
+    semua.push(m);
+    return m;
+  };
+  const alat = { semua };
+  const gagang = (panjang) => taruh(balokAlat(0.06, 0.06, panjang), '#a06a40', [0, -0.46, panjang / 2 - 0.18], tangan);
+  if (id === 'tebang') {
+    gagang(1);
+    taruh(balokAlat(0.07, 0.34, 0.24), '#aab4ba', [0, -0.6, 0.72], tangan);
+    alat.kayu = taruh(bagianAlat('kayu', () => new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8)), '#c08a56', [0, 0.66, 1]);
+    alat.belah = [-1, 1].map((sisi) => {
+      const b = taruh(balokAlat(0.15, 0.42, 0.24), '#e0b983', [0, 0.3, 1]);
+      b.userData.sisi = sisi;
+      return b;
+    });
+  } else if (id === 'gali') {
+    gagang(1);
+    taruh(balokAlat(0.08, 0.8, 0.1), '#7e8a92', [0, -0.46, 0.76], tangan);
+    alat.serpih = [-1, 0, 1].map((sisi) => {
+      const b = taruh(balokAlat(0.13, 0.13, 0.13), '#c98253', [0, 0.3, 1.1]);
+      b.userData.sisi = sisi;
+      return b;
+    });
+  } else if (id === 'panen') {
+    taruh(balokAlat(0.06, 0.06, 0.24), '#a06a40', [0, -0.46, 0.06], tangan);
+    const sabit = taruh(bagianAlat('sabit', () => new THREE.TorusGeometry(0.2, 0.03, 4, 10, Math.PI * 1.1)), '#c5ced3', [0, -0.46, 0.36], tangan);
+    sabit.rotation.set(Math.PI / 2, 0, -0.6);
+    alat.ikat = taruh(bagianAlat('ikat', () => new THREE.ConeGeometry(0.17, 0.62, 6)), '#e3b341', [-0.3, 1.75, 0.3]);
+    alat.ikat.rotation.x = Math.PI;
+  } else if (id === 'pancing') {
+    alat.joran = new THREE.Group();
+    alat.joran.position.set(0, LETAK_JORAN.y, LETAK_JORAN.z);
+    grup.add(alat.joran);
+    semua.push(alat.joran);
+    const batang = new THREE.Mesh(bagianAlat('joran', () => new THREE.CylinderGeometry(0.014, 0.035, PANJANG_JORAN, 5).translate(0, PANJANG_JORAN / 2, 0)), warnaAlat('#8a5a35'));
+    alat.joran.add(batang);
+    alat.tali = taruh(balokAlat(0.014, 1, 0.014), '#f4f1e8', [0, 0, 0]);
+    alat.pelampung = taruh(bagianAlat('pelampung', () => new THREE.IcosahedronGeometry(0.09, 1)), '#d1402f', [0, AIR.y, AIR.z]);
+    alat.ikan = taruh(bagianAlat('ikan', () => new THREE.OctahedronGeometry(0.2).scale(0.5, 1.5, 0.8)), '#74bcc4', [0, 0, 0]);
+    const ekor = new THREE.Mesh(bagianAlat('ekor', () => new THREE.ConeGeometry(0.13, 0.2, 4)), warnaAlat('#4f97a8'));
+    ekor.position.y = -0.34;
+    alat.ikan.add(ekor);
+  } else {
+    alat.mutiara = taruh(bagianAlat('mutiara', () => new THREE.IcosahedronGeometry(0.13, 1)), '#ffffff', [0, 1.12, 0.6]);
+    alat.gelembung = [-0.25, 0.05, 0.3].map((x) => taruh(bagianAlat('gelembung', () => new THREE.IcosahedronGeometry(0.09, 1)), '#eafaff', [x, 0, x]));
+  }
+  return alat;
+}
+
+const lunak = (t) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const antara = (a, b, t) => a + (b - a) * lunak(t);
+
+// Pose bekerja. "t" adalah detik sejak aksi dimulai, null berarti sedang bersiap.
+// Mengembalikan seberapa tinggi badan dinaikkan dan seberapa condong ke depan.
+function poseKerja(id, alat, t, waktu, kaki, lengan) {
+  const kedua = (x, z = 0.4) => {
+    lengan[0].rotation.set(x, 0, z);
+    lengan[1].rotation.set(x, 0, -z);
+  };
+  if (id === 'tebang' || id === 'gali') {
+    // Tiga ayunan dalam sekali kerja.
+    const satu = LAMA_KERJA / 3;
+    const u = t === null ? 0 : (t % satu) / satu;
+    const ayun = t === null ? -0.95 : u < 0.62 ? antara(-0.95, -2.75, u / 0.62) : antara(-2.75, -0.95, (u - 0.62) / 0.2);
+    kedua(ayun);
+    kaki[0].rotation.x = 0.22;
+    kaki[1].rotation.x = -0.22;
+    const pecah = t === null ? 0 : t - satu * 2.82; // setelah ayunan terakhir
+    if (id === 'tebang') {
+      alat.kayu.visible = pecah <= 0;
+      for (const b of alat.belah) {
+        b.visible = pecah > 0;
+        b.position.set(b.userData.sisi * (0.1 + Math.min(0.4, pecah * 1.8)), Math.max(0.2, 0.66 - pecah * 1.4), 1);
+        b.rotation.z = -b.userData.sisi * Math.min(1.3, pecah * 5);
+      }
+    } else {
+      const lompat = u > 0.8 ? (u - 0.8) / 0.2 : 0;
+      for (const b of alat.serpih) {
+        b.visible = t !== null && lompat > 0;
+        b.position.set(b.userData.sisi * (0.15 + lompat * 0.45), 0.35 + Math.sin(lompat * Math.PI) * 0.5, 1.1);
+      }
+    }
+    return { y: 0, condong: t === null ? 0.05 : u < 0.62 ? -0.08 : 0.2 };
+  }
+  if (id === 'panen') {
+    const angkat = t === null ? 0 : lunak((t - 1.65) / 0.3);
+    const sabet = t === null ? 0 : Math.sin(t * 7.5) * (1 - angkat);
+    lengan[1].rotation.set(-0.95, 0, -0.15 - sabet * 0.55);
+    lengan[0].rotation.set(antara(-0.85, -2.7, angkat), 0, 0.3 * (1 - angkat));
+    alat.ikat.visible = angkat > 0.4;
+    return { y: 0, condong: t === null ? 0.2 : antara(0.5, 0, angkat) };
+  }
+  if (id === 'pancing') {
+    // Tarik ke belakang, lempar, tunggu sampai pelampung tenggelam, lalu angkat.
+    let miring = 0.95;
+    if (t !== null) {
+      if (t < 0.4) miring = antara(0.95, -0.7, t / 0.4);
+      else if (t < 1.7) miring = antara(-0.7, 0.95, (t - 0.4) / 0.2);
+      else miring = antara(0.95, 0.1, (t - 1.7) / 0.3);
+    }
+    const dapat = t !== null && t > 1.75;
+    alat.joran.rotation.x = miring;
+    const ujung = { y: LETAK_JORAN.y + Math.cos(miring) * PANJANG_JORAN, z: LETAK_JORAN.z + Math.sin(miring) * PANJANG_JORAN };
+    const p = alat.pelampung.position;
+    if (t !== null && t < 0.5) p.set(0, ujung.y - 0.45, ujung.z); // tali tergulung saat ditarik
+    else if (t !== null && t < 0.8) {
+      const k = lunak((t - 0.5) / 0.3);
+      p.set(0, antara(ujung.y, AIR.y, k) + Math.sin(k * Math.PI) * 0.5, antara(ujung.z, AIR.z, k));
+    } else if (dapat) {
+      const k = lunak((t - 1.75) / 0.35);
+      p.set(0, antara(AIR.y, ujung.y - 0.75, k), antara(AIR.z, ujung.z, k));
+    } else {
+      const disambar = t !== null && t > 1.35;
+      p.set(0, AIR.y + Math.sin(waktu * (disambar ? 24 : 2.6)) * (disambar ? 0.09 : 0.035) - (disambar ? 0.08 : 0), AIR.z);
+    }
+    alat.ikan.visible = dapat;
+    alat.ikan.position.set(0, p.y - 0.34, p.z);
+    alat.ikan.rotation.z = Math.sin(waktu * 18) * 0.35;
+    const dy = p.y - ujung.y;
+    const dz = p.z - ujung.z;
+    alat.tali.position.set(0, (p.y + ujung.y) / 2, (p.z + ujung.z) / 2);
+    alat.tali.scale.y = Math.hypot(dy, dz);
+    alat.tali.rotation.x = Math.atan2(dz, dy);
+    kedua(-0.55 - (0.95 - miring) * 0.75, 0.55);
+    kaki[0].rotation.x = 0.12;
+    kaki[1].rotation.x = -0.12;
+    return { y: 0.14, condong: dapat ? -0.12 : 0 };
+  }
+  // Menyelam: melompat, hilang di bawah air, lalu muncul membawa mutiara.
+  const y = t === null ? -0.3 : t < 0.35 ? antara(-0.3, 0.45, t / 0.35) : t < 0.8 ? antara(0.45, -2.7, (t - 0.35) / 0.45) : t < 1.7 ? -2.7 : antara(-2.7, -0.3, (t - 1.7) / 0.35);
+  const muncul = t !== null && t > 1.75;
+  if (muncul) kedua(-1.6, 0.5); // memegang mutiara di depan dada
+  else kedua(t === null ? -0.5 : -2.9, t === null ? -0.35 : 0.2);
+  alat.mutiara.visible = muncul;
+  for (const [i, g] of alat.gelembung.entries()) {
+    g.visible = t !== null && t > 0.75 && t < 1.8;
+    g.position.y = 0.16 - y + ((waktu * 1.4 + i * 0.33) % 1) * 0.5;
+  }
+  return { y, condong: 0 };
+}
+
 // Satu tokoh: tampilan dan ayunan langkahnya. Dipakai pengunjung dan warga lain.
 export function buatBadan() {
   const b = bagianBersama();
@@ -278,7 +440,20 @@ export function buatBadan() {
   const bayangan = benda(b.lingkaran, b.bayangan, 0, 0.17);
   bayangan.renderOrder = 1;
   grup.scale.setScalar(1.12);
+  grup.rotation.order = 'YXZ'; // berputar dulu, baru condong ke depan
 
+  const alat = {}; // alat kerja, dibuat saat pertama kali dipakai
+  let aksi = null; // detik sejak aksi kerja dimulai
+  let berulang = true; // warga lain mengulang sendiri, tokoh kita menunggu tombol
+  let waktu = 0;
+  const bekerja = () => KERJA.has(gerak);
+  function pasangAlat() {
+    if (bekerja()) alat[gerak] ??= buatAlat(gerak, grup, lengan[1]);
+    for (const [id, a] of Object.entries(alat)) for (const m of a.semua) m.visible = id === gerak;
+    if (sepeda) sepeda.grup.visible = punyaSepeda && !bekerja();
+  }
+
+  let punyaSepeda = false;
   let hadap = 0;
   let langkah = 0;
   let ayun = 0;
@@ -290,17 +465,22 @@ export function buatBadan() {
     grup,
     hadapKe(sudut) { hadap = sudut; },
     get gerak() { return gerak; },
-    aturGerak(id) {
+    aturGerak(id, ulangi = true) {
       gerak = id;
-      sisaGerak = GERAK.find((g) => g.id === id)?.lama ?? 0;
+      sisaGerak = KERJA.has(id) ? Infinity : GERAK.find((g) => g.id === id)?.lama ?? 0;
+      berulang = ulangi;
+      aksi = ulangi && KERJA.has(id) ? 0 : null;
+      pasangAlat();
     },
-    get bersepeda() { return Boolean(sepeda?.grup.visible); },
+    mulaiAksi() { aksi = 0; },
+    get bersepeda() { return punyaSepeda; },
     aturSepeda(nilai) {
       if (nilai && !sepeda) {
         sepeda = buatSepeda();
         grup.add(sepeda.grup);
       }
-      if (sepeda) sepeda.grup.visible = nilai;
+      punyaSepeda = nilai;
+      pasangAlat();
     },
     lepas() {
       baju.dispose();
@@ -328,9 +508,22 @@ export function buatBadan() {
       lengan[1].rotation.x = s * 0.8;
       for (const l of lengan) l.rotation.z = 0;
       grup.position.y = Math.abs(Math.cos(langkah)) * 0.06 * ayun;
+      grup.rotation.x = 0;
 
-      if (gerak && (bergerak || (sisaGerak -= dt) <= 0)) gerak = null;
-      if (sepeda?.grup.visible && gerak !== 'duduk') {
+      if (gerak && (bergerak || (sisaGerak -= dt) <= 0)) {
+        gerak = null;
+        pasangAlat();
+      }
+      if (bekerja()) {
+        waktu += dt;
+        if (aksi !== null) {
+          aksi += dt;
+          if (aksi >= LAMA_KERJA + (berulang ? 0.9 : 0)) aksi = berulang ? 0 : null;
+        }
+        const pose = poseKerja(gerak, alat[gerak], aksi === null || aksi >= LAMA_KERJA ? null : aksi, waktu, kaki, lengan);
+        grup.position.y = pose.y;
+        grup.rotation.x = pose.condong;
+      } else if (sepeda?.grup.visible && gerak !== 'duduk') {
         // Kaki mengayuh, tangan memegang setang.
         grup.position.y = TINGGI_SADEL;
         kaki[0].rotation.x = -0.5 + s * 0.7;
@@ -357,6 +550,7 @@ export function buatBadan() {
         for (const l of lengan) l.rotation.x = -0.5;
       }
       bayangan.position.y = 0.17 - grup.position.y / grup.scale.y;
+      bayangan.visible = gerak !== 'selam' && gerak !== 'pancing';
       const diam = !gerak || gerak === 'duduk';
       return bergerak || !diam || ayun > 0.02 || Math.abs(selisih) > 0.02;
     },
@@ -411,6 +605,7 @@ export function buatTokoh(rintangan) {
     hadapKe,
     aturRupa,
     aturGerak: badan.aturGerak,
+    mulaiAksi: badan.mulaiAksi,
     aturSepeda: badan.aturSepeda,
     get gerak() { return badan.gerak; },
     get bersepeda() { return badan.bersepeda; },
@@ -423,6 +618,13 @@ export function buatTokoh(rintangan) {
       saatTiba = tiba;
       arahTombol = null;
       return jalur.at(-1) ?? { x: grup.position.x, z: grup.position.z };
+    },
+
+    // Berjalan lurus tanpa mencari jalan, untuk naik ke titian atau masuk ke sawah.
+    jalanLurus(x, z, tiba) {
+      jalur = [{ x, z }];
+      saatTiba = tiba;
+      arahTombol = null;
     },
 
     // Untuk papan ketik dan analog: vektor sepanjang 0 sampai 1, atau null.

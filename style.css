@@ -210,13 +210,71 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .label-tugas { z-index: 1; }
 .label-tugas span { background: var(--lentera); font-weight: 700; }
 
-.label, .judul, .kontrol, .bilah, #analog, #kurir, #bilah-ruang { transition: opacity 0.25s; }
-.popup-terbuka :is(.label, .judul, .kontrol, .bilah, #analog, #kurir, #bilah-ruang) { opacity: 0; pointer-events: none; }
+.label, .judul, #status, .kontrol, .bilah, #analog, #kurir, #bilah-ruang { transition: opacity 0.25s; }
+.popup-terbuka :is(.label, .judul, #status, .kontrol, .bilah, #analog, #kurir, #bilah-ruang) { opacity: 0; pointer-events: none; }
+
+/* Tenaga dan Tas di bawah tombol versi teks. */
+#status {
+  position: fixed;
+  top: calc(var(--jarak) + 54px + env(safe-area-inset-top));
+  right: var(--jarak);
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+#status button { min-height: 44px; }
+#tombol-tenaga { display: flex; align-items: center; gap: 5px; padding: 0 10px 0 7px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.batang-tenaga { width: 34px; height: 9px; border-radius: 5px; background: #dccfae; overflow: hidden; }
+#isi-tenaga { display: block; height: 100%; border-radius: 5px; background: #e09a1f; transition: width 0.4s; }
+#tombol-tas { display: grid; place-items: center; width: 48px; padding: 0; }
+
+/* Saat bekerja layar hanya berisi tokoh, tenaga, dan bilah kerja. */
+.sedang-kerja :is(.label, .kontrol, .bilah, #analog, #kurir) { visibility: hidden !important; }
+#hasil-kerja {
+  position: fixed;
+  top: 27%;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 16px 6px 8px;
+  border-radius: 16px;
+  background: var(--lentera);
+  font-size: 1.15rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---------- Tas ---------- */
+
+.gambar-barang { display: block; width: 36px; height: 36px; flex: none; }
+.gambar-barang svg { display: block; width: 100%; height: 100%; }
+.kotak-tas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.slot { position: relative; display: grid; place-items: center; min-width: 0; min-height: 58px; padding: 0; border: 3px solid transparent; background: var(--krem); }
+.slot[aria-pressed="true"] { border-color: var(--toska); }
+.habis .gambar-barang { opacity: 0.35; filter: grayscale(1); }
+.jumlah-barang { position: absolute; right: 3px; bottom: 2px; padding: 0 5px; border-radius: 7px; background: var(--tinta); color: #fff; font-size: 0.78rem; line-height: 1.45; }
+.mode-daftar .kotak-tas { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+.mode-daftar .slot { padding: 6px 4px; line-height: 1.25; }
+.rincian { padding: 14px 16px; border-radius: 16px; background: #fdeec4; }
+.judul-barang { display: flex; align-items: center; gap: 10px; }
+.judul-barang h3 { margin: 0; }
+.rincian dl { margin: 10px 0 0; line-height: 1.4; }
+.rincian dt { font-weight: 700; }
+.rincian dd { margin: 2px 0 0 12px; }
+.rincian dd + dt { margin-top: 8px; }
+.rincian .aksi { justify-content: flex-start; max-width: none; margin-top: 14px; }
+.rincian .pilih { background: var(--kertas); }
 
 /* Pesanan yang sedang diantar. */
 #kurir {
   position: fixed;
-  top: calc(96px + env(safe-area-inset-top));
+  top: calc(122px + env(safe-area-inset-top));
   left: 50%;
   z-index: 3;
   width: max-content;
@@ -235,8 +293,8 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 }
 
 /* Di dalam rumah hanya ada ruangan dan satu bilah. */
-.di-ruang :is(.label, .judul, .kontrol, .bilah, #analog, #kurir) { display: none; }
-#bilah-ruang {
+.di-ruang :is(.label, .judul, #status, .kontrol, .bilah, #analog, #kurir) { display: none; }
+#bilah-ruang, #bilah-kerja {
   position: fixed;
   left: 50%;
   bottom: calc(var(--jarak) + env(safe-area-inset-bottom));
@@ -246,10 +304,11 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
   background: var(--kertas);
   transform: translateX(-50%);
 }
-#bilah-ruang p { margin: 0 0 10px; }
-#bilah-ruang strong { display: block; overflow-wrap: anywhere; }
-#bilah-ruang div { display: flex; gap: 8px; }
-#bilah-ruang button { flex: 1; min-height: 48px; text-align: center; }
+:is(#bilah-ruang, #bilah-kerja) p { margin: 0 0 10px; }
+:is(#bilah-ruang, #bilah-kerja) strong { display: block; overflow-wrap: anywhere; }
+:is(#bilah-ruang, #bilah-kerja) > div:last-child { display: flex; gap: 8px; }
+:is(#bilah-ruang, #bilah-kerja) button { flex: 1; min-height: 48px; text-align: center; }
+#bilah-kerja #selesai-kerja { flex: 0 0 auto; }
 
 /* ---------- Popup ---------- */
 
@@ -433,7 +492,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 
 #toast {
   position: fixed;
-  top: calc(96px + env(safe-area-inset-top));
+  top: calc(122px + env(safe-area-inset-top));
   left: 50%;
   width: max-content;
   max-width: min(420px, calc(100vw - 2 * var(--jarak)));
@@ -449,7 +508,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
   pointer-events: none;
 }
 #toast.tampil { opacity: 1; transform: translate(-50%, 0); }
-#kurir:not([hidden]) ~ #toast { top: calc(140px + env(safe-area-inset-top)); }
+#kurir:not([hidden]) ~ #toast { top: calc(166px + env(safe-area-inset-top)); }
 
 #memuat {
   position: fixed;
@@ -464,7 +523,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 
 /* ---------- Versi daftar ---------- */
 
-.mode-daftar :is(#kanvas, #label, .kontrol, .bilah, #analog, #kurir) { display: none; }
+.mode-daftar :is(#kanvas, #label, #status, .kontrol, .bilah, #analog, #kurir) { display: none; }
 .mode-daftar { display: flex; flex-direction: column; }
 .mode-daftar .judul { position: relative; top: 0; left: 0; right: 0; padding: calc(var(--jarak) + env(safe-area-inset-top)) var(--jarak) var(--jarak); }
 

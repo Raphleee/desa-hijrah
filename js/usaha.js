@@ -2,7 +2,14 @@
 // Setelah mengubah angka di sini, nyalakan ulang server.
 
 export const TENAGA_HARIAN = 10; // tenaga penuh lagi tiap ganti hari
-export const TENAGA_BEKAL = 5; // satu bekal sehari
+export const TENAGA_BEKAL = 5;
+// Makanan dan tenaga yang ditambahkannya.
+export const MAKANAN = { bekal: TENAGA_BEKAL, beras: 2, 'ikan-asin': 2 };
+export const MAKAN_SEHARI = 3;
+export const BONUS_DAPUR = 1; // tambahan tiap makan kalau ada Dapur di dalam rumah
+// Barang yang dirakit menjadi bahan bangunan untuk memperbesar rumah.
+export const RAKIT = { papan: 2, besi: 1 };
+export const RAKIT_SEHARI = 2;
 export const PAKAI_PERKAKAS = 20; // satu perkakas dipakai untuk sekian kali kerja
 export const BIAYA_GANTI_PROFESI = 30; // memilih pertama kali gratis
 export const HADIAH_GUA = 2; // mutiara
@@ -19,10 +26,10 @@ export const BARANG = [
   { id: 'ikan-asin', nama: 'Ikan asin', beli: 4, jual: 10, olahan: true },
   { id: 'papan', nama: 'Papan', beli: 4, jual: 10, olahan: true },
   { id: 'besi', nama: 'Besi', beli: 4, jual: 10, olahan: true },
-  { id: 'bekal', nama: 'Bekal', beli: 11, guna: `Dimakan untuk menambah ${TENAGA_BEKAL} tenaga, sekali sehari.` },
+  { id: 'bekal', nama: 'Bekal', beli: 11, },
   { id: 'perkakas', nama: 'Perkakas', beli: 16, guna: `Menambah 1 hasil untuk ${PAKAI_PERKAKAS} kali kerja.` },
-  { id: 'bangku', nama: 'Bangku kayu', beli: 22, hiasan: true, guna: 'Hiasan halaman rumah.' },
-  { id: 'lampion', nama: 'Lampion mutiara', beli: 24, hiasan: true, guna: 'Hiasan halaman rumah.' },
+  { id: 'bangku', nama: 'Bangku kayu', beli: 22, hiasan: true, guna: 'Dipasang di halaman rumah.' },
+  { id: 'lampion', nama: 'Lampion mutiara', beli: 24, hiasan: true, guna: 'Dipasang di halaman rumah.' },
 ];
 export const barang = (id) => BARANG.find((b) => b.id === id) ?? null;
 
@@ -52,6 +59,10 @@ export const RESEP = [
   { hasil: 'besi', profesi: 'pandai', bahan: { bijih: 3 } },
   { hasil: 'perkakas', profesi: 'pandai', bahan: { besi: 2, papan: 1 } },
 ];
+
+// Gerak tokoh di tiap tempat kerja. "lama" adalah detik untuk sekali kerja.
+export const LAMA_KERJA = 2.4;
+export const GERAK_KERJA = { sawah: 'panen', dermaga: 'pancing', hutan: 'tebang', tambang: 'gali', karang: 'selam' };
 
 // Hasil sekali kerja. "pas" berarti menekan tepat saat penunjuk di tengah.
 export function hasilKerja(tempat, { profesi, pas, perkakas }) {
@@ -131,7 +142,7 @@ export const PERABOT = [
   { id: 'sofa', nama: 'Sofa', ukuran: [2, 1], harga: 50, syarat: 1 },
   { id: 'lemari', nama: 'Lemari', ukuran: [2, 1], bahan: { papan: 4 }, syarat: 1 },
   { id: 'rak', nama: 'Rak buku', ukuran: [2, 1], bahan: { papan: 3 } },
-  { id: 'kompor', nama: 'Dapur', ukuran: [2, 1], bahan: { besi: 3, papan: 1 }, syarat: 1 },
+  { id: 'kompor', nama: 'Dapur', ukuran: [2, 1], bahan: { besi: 3, papan: 1 }, syarat: 1, guna: `Tiap makan menambah ${BONUS_DAPUR} tenaga lagi` },
   { id: 'laptop', nama: 'Meja belajar', ukuran: [2, 1], harga: 70, syarat: 2 },
   { id: 'lampu', nama: 'Lampu berdiri', ukuran: [1, 1], bahan: { besi: 1 } },
   { id: 'tanaman', nama: 'Tanaman pot', ukuran: [1, 1], harga: 10 },
@@ -139,6 +150,34 @@ export const PERABOT = [
 ];
 export const perabot = (id) => PERABOT.find((p) => p.id === id) ?? null;
 export const MAKS_PERABOT = 40;
+
+/* ---------- Dari mana barang didapat dan untuk apa ---------- */
+
+// Disusun dari aturan di atas, jadi selalu cocok dengan permainannya.
+const kecil = (id) => barang(id).nama.toLowerCase();
+export const tulisBahan = (bahan) => Object.entries(bahan).map(([id, n]) => `${n} ${kecil(id)}`).join(' + ');
+
+export function asalBarang(id) {
+  const hasil = TEMPAT_KERJA.filter((t) => t.hasil === id).map((t) => `${t.aksi} di ${t.nama}`);
+  if (id === 'mutiara') hasil.push('Gua Teka-teki');
+  for (const r of RESEP) if (r.hasil === id) hasil.push(`Dibuat ${PROFESI.find((p) => p.id === r.profesi).nama.toLowerCase()} dari ${tulisBahan(r.bahan)}`);
+  hasil.push(barang(id).jual ? `Lapak warga atau pedagang (${barang(id).jual} koin)` : 'Lapak warga');
+  return hasil;
+}
+
+export function gunaBarang(id) {
+  const b = barang(id);
+  const hasil = [];
+  if (MAKANAN[id]) hasil.push(`Dimakan: tenaga +${MAKANAN[id]}`);
+  if (b.guna) hasil.push(b.guna);
+  for (const r of RESEP) if (r.bahan[id]) hasil.push(`Bahan ${kecil(r.hasil)}`);
+  if (RAKIT[id]) hasil.push('Dirakit jadi bahan bangunan untuk memperbesar rumah');
+  const isi = PERABOT.filter((p) => p.bahan?.[id]).map((p) => p.nama.toLowerCase());
+  if (isi.length) hasil.push(`Perabot: ${isi.join(', ')}`);
+  if (b.olahan) hasil.push(`Disumbangkan ke lomba blok: ${POIN.setor} poin`);
+  hasil.push(`Dijual ke pedagang: ${b.beli} koin`);
+  return hasil;
+}
 export const RUANG = [[5, 5], [6, 6], [8, 7], [10, 8]]; // lebar dan dalam ruangan di tiap tahap rumah
 
 // Petak yang ditempati satu perabot. Putaran ganjil menukar lebar dan dalamnya.

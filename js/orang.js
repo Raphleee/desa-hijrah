@@ -4,7 +4,8 @@ import { buatBadan } from './tokoh.js';
 
 const TINGGI_NAMA = 2.3;
 
-export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik) {
+// "arahKerja" berisi arah hadap tiap gerak kerja, misalnya menghadap laut saat memancing.
+export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik, arahKerja) {
   const semua = new Map();
 
   function tulis(o, teks) {
@@ -78,6 +79,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik) {
         let sisa = o.laju * dt;
         const jalan = o.jalur.length > 0;
         if (!jalan && o.tunda) {
+          if (o.tunda in arahKerja) o.badan.hadapKe(arahKerja[o.tunda]);
           o.badan.aturGerak(o.tunda);
           o.tunda = null;
           bergerak = true;

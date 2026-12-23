@@ -14,6 +14,7 @@ const kosong = () => ({
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
   hadiah: 0, // nomor hadiah admin terakhir yang sudah diterima
+  rakitan: 0, // bahan rakitan Bengkel yang sudah masuk ke "bahan"
   koin: 0, // seluruh koin yang pernah didapat dari kegiatan. Sisa koinnya dihitung server.
   punya: [], // id barang yang sudah dibeli
   ragam: [], // id barang yang sedang dipakai rumah
@@ -53,6 +54,7 @@ export function rapikan(m) {
   hasil.sapaan = tanggal(m.sapaan);
   hasil.bahan = bilangan(m.bahan);
   hasil.hadiah = bilangan(m.hadiah);
+  hasil.rakitan = bilangan(m.rakitan);
   hasil.koin = bilangan(m.koin);
   if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
   hasil.ragam = rapikanRagam(m.ragam).filter((id) => hasil.punya.includes(id));
@@ -224,6 +226,14 @@ export function buatProgres() {
       data.hadiah = Math.max(...baru.map((h) => h.id));
       simpan();
       return baru;
+    },
+
+    // Server mencatat jumlah seluruh rakitan. Yang belum pernah masuk ditambahkan ke bahan, jadi tidak bisa dobel.
+    terimaRakitan(total) {
+      if (!Number.isSafeInteger(total) || total === data.rakitan) return;
+      data.bahan += Math.max(0, total - data.rakitan);
+      data.rakitan = total;
+      simpan();
     },
 
     // Koin dari menyapa warga yang sedang online, sekali sehari.

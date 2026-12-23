@@ -1321,6 +1321,16 @@ export function buatDesa() {
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 3 }])),
   };
 
+  // Tempat berdiri saat bekerja, arah hadapnya, dan arah kameranya.
+  const ujung = searah(KAVLING.dermaga, 6.2);
+  const kerja = {
+    sawah: { x: SAWAH.x - 1.9, z: SAWAH.z - 3, hadap: 0, arah: 0.95 },
+    dermaga: { ...ujung, hadap: ARAH_LAYAR - Math.PI / 2, arah: 1.05, depan: 1.7, jauh: 1.3 }, // pelampungnya harus ikut terlihat
+    hutan: { x: KAVLING.hutan.x + 1.75, z: KAVLING.hutan.z + 1.6, hadap: -1.27, arah: 0.3 },
+    tambang: { x: KAVLING.tambang.x + 1.65, z: KAVLING.tambang.z + 2.1, hadap: Math.PI, arah: 1.15 },
+    karang: { x: TEMPAT_JELAJAH.karang.x + 0.3, z: TEMPAT_JELAJAH.karang.z + 1.2, hadap: 0.3, arah: 0.3 },
+  };
+
   for (let i = 0; i < MAKS_TAMPIL; i++) setelTanaman(i, 0);
   aturCahaya(0);
   aturRumah({ tahap: 0, tambahan: [], bangun: null });
@@ -1329,6 +1339,7 @@ export function buatDesa() {
   return {
     aturKampung,
     aturProyek,
+    kerja,
     perahu, sandar: SANDAR, ditempatJelajah: (id) => Object.hasOwn(TEMPAT_JELAJAH, id),
     grup, sasaran, tempat, lentera, rintangan, tinggi, pintu, benda, aturCahaya, aturRumah, aturKebun, majukan, suasana,
     aturAtap(kode) { bahanAtap.color.set(kode); },

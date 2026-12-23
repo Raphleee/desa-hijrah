@@ -103,7 +103,7 @@ export function buatUiAdmin({ el, tetangga, ui }) {
       el('div', { kelas: 'dua' },
         angka('koin-hadiah', 'Koin', 'koin', MAKS_KOIN_HADIAH),
         angka('bahan-hadiah', 'Bahan bangunan', 'bahan', MAKS_BAHAN_HADIAH)),
-      el('label', { for: 'barang-hadiah' }, 'Barang gudang'), pilih,
+      el('label', { for: 'barang-hadiah' }, 'Barang untuk Tasnya'), pilih,
       isian.barang && angka('jumlah-hadiah', 'Jumlah barang', 'jumlah', MAKS_JUMLAH),
       el('label', { for: 'pesan-hadiah' }, 'Pesan (boleh kosong)'), pesan,
       el('button', { type: 'submit', kelas: 'utama lebar', id: 'kirim-hadiah' }, 'Kirim'),
@@ -125,7 +125,7 @@ export function buatUiAdmin({ el, tetangga, ui }) {
       el('button', { type: 'submit', kelas: 'pilih', id: 'simpan-nama-warga' }, 'Ganti nama'),
       !w.admin && el('button', {
         type: 'button', kelas: 'tombol-teks', id: 'hapus-warga',
-        klik: () => minta(`Hapus ${w.nama} beserta koin, gudang, dan isinya? Tidak bisa dibatalkan.`, 'Ya, hapus rumah ini', () => jalankan('hapus', { ke: w.id }, `${w.nama} sudah dihapus.`)),
+        klik: () => minta(`Hapus ${w.nama} beserta koin, isi Tas, dan perabotnya? Tidak bisa dibatalkan.`, 'Ya, hapus rumah ini', () => jalankan('hapus', { ke: w.id }, `${w.nama} sudah dihapus.`)),
       }, 'Hapus rumah ini'));
     formulir.addEventListener('submit', (e) => {
       e.preventDefault();

@@ -134,6 +134,17 @@ export function diDarat(x, z, tepi = 0) {
     || (Math.abs(z - TAMAN.z) < 1.5 - tepi * 0.4 && x > 30 && x < 43);
 }
 
+// Ujung titian Dermaga, tempat orang memancing. Letaknya di atas air, jadi bukan bagian dari diDarat.
+export const DERMAGA = { x: 24.5, z: 20.5 };
+const panjangLaut = Math.hypot(JELAJAH.x - DERMAGA.x, JELAJAH.z - DERMAGA.z);
+export const KE_LAUT = { x: (JELAJAH.x - DERMAGA.x) / panjangLaut, z: (JELAJAH.z - DERMAGA.z) / panjangLaut };
+export function diDermaga(x, z) {
+  const dx = x - DERMAGA.x;
+  const dz = z - DERMAGA.z;
+  const maju = dx * KE_LAUT.x + dz * KE_LAUT.z;
+  return maju > 0 && maju < 8.5 && Math.abs(dx * KE_LAUT.z - dz * KE_LAUT.x) < 1.2;
+}
+
 export const JENIS_TOKOH = [
   { id: 'peci', nama: 'Berpeci' },
   { id: 'kerudung', nama: 'Berkerudung' },
