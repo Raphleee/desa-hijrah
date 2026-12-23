@@ -110,7 +110,13 @@ Aturan penulisan:
 
 Desa tumbuh sendiri menurut jumlah rumah warga: Desa (25), Desa Maju (100), Kota Kecil (300), Kota (1000). Angkanya ada di `TINGKAT_DESA` dalam `js/pilihan.js`. Admin bisa melihat contohnya dari popup rumahnya.
 
-Satu blok berisi 12 lahan. Kalau semua terisi, blok berikutnya dibuka otomatis. Paling banyak 400 blok, atau 4.800 rumah. Peta menampilkan satu blok, dan blok lain dibuka dari popup Perumahan Warga.
+Satu blok berisi 12 lahan. Kalau semua terisi, blok berikutnya dibuka otomatis. Paling banyak 400 blok, atau 4.800 rumah.
+
+Semua blok ada di satu peta dan tersambung jembatan. Jadi warga nomor 14 bisa berjalan ke rumah warga nomor 12, dan warga beda blok saling terlihat. Tiap blok punya taman sendiri: air mancur, lapangan bola, atau kolam ikan (bergantian). Tujuan yang sangat jauh (lebih dari 130 langkah) diantar delman.
+
+Supaya HP murah tetap ringan, yang digambar rinci hanya blok tempat tokoh berada dan yang bersebelahan. Blok sedikit lebih jauh digambar sederhana, dan sisanya baru muncul saat didekati. Letak blok diatur `letakBlok` di `js/pilihan.js`.
+
+Cara uji: dari popup rumah admin, coba 25, 100, 300, atau 1000 warga, lalu berjalan melewati jembatan. Rumah contohnya tanpa nama dan hanya terlihat di layarmu.
 
 ## Versi teks
 
@@ -148,7 +154,7 @@ Batas sekali kirim ada di `js/usaha.js`. Koin yang terlalu banyak membuat Pasar 
 - Tamu bisa melihat, tetapi tidak terlihat dan tidak bisa menyapa. Warga juga bisa memilih "Tidak terlihat" di popup rumahnya.
 - Sapaannya pilihan saja (`SAPAAN_BERTEMU` di `js/pilihan.js`), tanpa ketik bebas.
 - Gerak tokoh (melambai, duduk, tepuk tangan, lompat) dan sepeda terlihat oleh warga lain. Daftarnya di `js/usaha.js`.
-- Di desa semua warga bisa bertemu. Di perumahan, hanya yang sedang melihat blok yang sama.
+- Semua warga bisa bertemu, juga yang rumahnya beda blok, asalkan tokohnya berdekatan.
 - Posisi hanya ada di memori server dan hilang sekitar 9 detik setelah warga pergi. Paling banyak 15 warga terdekat yang digambar.
 
 ## Perumahan Warga (server di laptop)
@@ -192,6 +198,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 |---|---|
 | `js/main.js` | Tiga cara kamera (atas, belakang tokoh, mata tokoh), sentuhan, cahaya, dan penyambung semua bagian |
 | `js/desa.js` | Bangunan, tanaman, lentera |
+| `js/blok.js` | Blok perumahan ke-2 dan seterusnya, taman, dan jembatannya |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
 | `js/usaha.js` | Aturan profesi, barang, harga, dan lomba blok |

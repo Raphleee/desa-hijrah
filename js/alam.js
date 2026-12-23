@@ -30,14 +30,15 @@ export function buatAlam(scene) {
       tujuan.warna.push(c.r, c.g, c.b);
     }
   }
-  function jadikan(isi, bahan) {
+  const jauh = new THREE.Group(); // laut lepas dan bukit: bergeser bersama kamera, jadi tidak pernah terkejar
+  function jadikan(isi, bahan, induk = grup) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(isi.posisi, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(isi.warna, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, bahan);
     m.frustumCulled = false;
-    grup.add(m);
+    induk.add(m);
     return m;
   }
 
@@ -51,11 +52,15 @@ export function buatAlam(scene) {
 
   // Laut: dalam, lalu makin dangkal ke arah pantai.
   const air = { posisi: [], warna: [] };
+  const lepas = { posisi: [], warna: [] };
+  const bukit = { posisi: [], warna: [] };
   const cakram = (jari, sisi) => new THREE.CircleGeometry(jari, sisi).rotateX(-Math.PI / 2);
-  tambah(air, cakram(520, 40), '#2c7a94', 10, PERMUKAAN, 25);
+  tambah(lepas, cakram(520, 40), '#2c7a94', 10, PERMUKAAN, 25);
   PULAU.forEach((p, i) => tambah(air, cakram(p.jari + 11, 30), '#3b92a5', p.x, PERMUKAAN + 0.05 + i * 0.005, p.z));
   PULAU.forEach((p, i) => tambah(air, cakram(p.jari + 5.5, 30), '#66b9bd', p.x, PERMUKAAN + 0.12 + i * 0.005, p.z));
   const laut = jadikan(air, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  jadikan(lepas, laut.material, jauh);
+  grup.add(jauh);
 
   // Pantai landai di tiap pulau.
   for (const p of PULAU) tambah(darat, new THREE.CylinderGeometry(p.jari - 0.3, p.jari + 2.7, 1.1, 34, 1, true), '#e8cf9a', p.x, -0.85, p.z);
@@ -67,11 +72,11 @@ export function buatAlam(scene) {
     const besar = 26 + ((i * 7) % 5) * 7;
     const x = 10 + Math.sin(s) * r;
     const z = 25 + Math.cos(s) * r;
-    tambah(darat, new THREE.ConeGeometry(besar, besar * 0.85, 7), i % 2 ? '#5d8a72' : '#6b9478', x, PERMUKAAN + besar * 0.42, z, i);
-    tambah(darat, new THREE.ConeGeometry(besar * 0.7, besar * 0.5, 6), '#7aa07c', x + besar * 0.8, PERMUKAAN + besar * 0.25, z + 6, i * 2);
+    tambah(bukit, new THREE.ConeGeometry(besar, besar * 0.85, 7), i % 2 ? '#5d8a72' : '#6b9478', x, PERMUKAAN + besar * 0.42, z, i);
+    tambah(bukit, new THREE.ConeGeometry(besar * 0.7, besar * 0.5, 6), '#7aa07c', x + besar * 0.8, PERMUKAAN + besar * 0.25, z + 6, i * 2);
   }
-  // Pulau kecil dengan pohon kelapa.
-  for (const [x, z, j] of [[-62, 34, 5], [-70, -34, 7], [44, -56, 6], [98, 56, 5.5], [-46, 84, 4.5]]) {
+  // Pulau kecil dengan pohon kelapa. Letaknya di luar petak blok perumahan.
+  for (const [x, z, j] of [[-62, 26, 5], [-70, -34, 7], [44, -56, 6], [106, 14, 5.5], [82, -30, 4.5]]) {
     tambah(darat, new THREE.CylinderGeometry(j, j + 2, 1, 14), '#e8cf9a', x, PERMUKAAN + 0.4, z);
     tambah(darat, new THREE.CylinderGeometry(j * 0.62, j * 0.8, 0.6, 11), '#7fa957', x, PERMUKAAN + 1.1, z);
     for (const [dx, dz, t] of [[-1, 0.4, 4.4], [1.2, -0.5, 3.5]]) {
@@ -82,10 +87,12 @@ export function buatAlam(scene) {
       }
     }
   }
-  jadikan(darat, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const bahanDarat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  jadikan(darat, bahanDarat);
+  jadikan(bukit, bahanDarat, jauh);
 
   // Perahu nelayan yang mengapung pelan.
-  const perahu = [[-48, 14, 0.7], [30, 47, 2.2], [40, -34, 4]].map(([x, z, putar]) => {
+  const perahu = [[-48, 14, 0.7], [24, 34.5, 2.2], [40, -34, 4]].map(([x, z, putar]) => {
     const isi = { posisi: [], warna: [] };
     tambah(isi, new THREE.CylinderGeometry(1, 0.6, 0.7, 6).scale(0.8, 1, 2.4), '#a86b40', 0, 0.2, 0);
     tambah(isi, new THREE.CylinderGeometry(0.06, 0.08, 3.2, 5), '#70452c', 0, 2, 0.2);
@@ -112,7 +119,7 @@ export function buatAlam(scene) {
     const r = 38 + ((i * 37) % 90);
     const x = 10 + Math.sin(s) * r;
     const z = 22 + Math.cos(s) * r;
-    if (PULAU.some((p) => Math.hypot(x - p.x, z - p.z) < p.jari + 5)) continue;
+    if (z > 34 || PULAU.some((p) => Math.hypot(x - p.x, z - p.z) < p.jari + 5)) continue; // di z > 34 bisa muncul blok baru
     ombak.setMatrixAt(n, letak.makeRotationY(0.35 + (i % 5) * 0.06).setPosition(x, PERMUKAAN + 0.2, z));
     n += 1;
   }
@@ -141,7 +148,11 @@ export function buatAlam(scene) {
       kabut.color.copy(ufuk);
       laut.material.color.copy(campur('laut', t));
     },
-    ikutiKamera(posisi) { langit.position.copy(posisi); },
+    bahanAir: laut.material,
+    ikutiKamera(posisi) {
+      langit.position.copy(posisi);
+      jauh.position.set(Math.sign(posisi.x) * Math.max(0, Math.abs(posisi.x) - 20), 0, Math.max(0, posisi.z - 100));
+    },
     suasana(waktu) {
       const d = waktu / 1000;
       ombak.position.x = Math.sin(d * 0.35) * 1.6;

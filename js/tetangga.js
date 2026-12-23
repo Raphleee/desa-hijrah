@@ -1,7 +1,7 @@
 // tetangga.js: penghubung ke server Perumahan Warga.
 // Kalau server mati, statusnya "istirahat" dan bagian desa yang lain tetap berjalan.
 
-import { JUMLAH_PETAK } from './pilihan.js';
+import { JUMLAH_PETAK, nomorRumah } from './pilihan.js';
 
 const KUNCI = 'desa-hijrah-tetangga-v1';
 const KUNCI_WARGA = 'desa-hijrah-warga-v1';
@@ -18,6 +18,9 @@ export function buatTetangga(alamat) {
   let data = null;
   let terkirim = '';
   let urutan = 0;
+  const peta = new Map(); // nomor blok -> rumah-rumahnya, yang sudah pernah diterima
+  let jumlahBlok = 1;
+  let versiPeta = null; // berubah kalau ada rumah baru atau rumah yang berganti bentuk
   let sebab = ''; // alasan singkat saat kampung tidak bisa dibuka
   let proyek = 0; // jumlah balok proyek bersama, diingat supaya jembatannya tetap ada saat server istirahat
 
@@ -36,6 +39,16 @@ export function buatTetangga(alamat) {
       if (warga) localStorage.setItem(KUNCI_WARGA, JSON.stringify(warga));
       else localStorage.removeItem(KUNCI_WARGA);
     } catch { /* berlaku sampai halaman ditutup */ }
+  }
+
+  // Peta hanya melebar selama halaman terbuka, supaya tokoh tidak tiba-tiba berdiri di laut.
+  function catatBlok(kampung, rumah, jumlah) {
+    peta.set(kampung, rumah.map((r) => Object.assign(r, { kampung, no: nomorRumah(kampung, r.petak) })));
+    if (Number.isInteger(jumlah)) jumlahBlok = Math.max(jumlahBlok, jumlah);
+  }
+  function pasangData(hasil) {
+    data = hasil;
+    catatBlok(hasil.kampung, hasil.rumah, hasil.jumlahKampung);
   }
 
   // Mengembalikan true kalau jumlahnya berubah.
@@ -119,7 +132,23 @@ export function buatTetangga(alamat) {
     get warga() { return warga; }, // null berarti tamu
     get kode() { return kode; },
     get proyek() { return proyek; },
+    get jumlahBlok() { return Math.max(jumlahBlok, warga?.kampung ?? 1); },
+    get semuaRumah() { return [...peta.values()].flat(); },
     ingatProyek,
+
+    // Rumah di blok ini dan blok-blok di sekelilingnya. Mengembalikan true kalau berhasil.
+    async muatPeta(kampung) {
+      try {
+        const hasil = await minta('GET', `peta?k=${kampung}`);
+        for (const b of hasil.blok) catatBlok(b.kampung, b.rumah, hasil.jumlahKampung);
+        if (data) data.penduduk = hasil.penduduk;
+        versiPeta = hasil.versi;
+        return true;
+      } catch {
+        return false; // blok yang sudah diterima tetap tampil
+      }
+    },
+    petaBerubah: (versi) => versi !== undefined && versiPeta !== null && versi !== versiPeta,
 
     // Memasang satu balok di proyek bersama. Server membatasi satu kali sehari.
     async sumbang() {
@@ -148,12 +177,13 @@ export function buatTetangga(alamat) {
         if (kunci && !hasil.aku) simpanKunci(null);
         if (hasil.aku) ingatWarga(hasil.aku);
         ingatProyek(hasil.proyek);
-        data = hasil;
+        pasangData(hasil);
         status = 'buka';
       } catch (galat) {
         if (nomor !== urutan) return;
         sebab = jelaskan(galat);
         data = null;
+        peta.clear();
         status = 'istirahat';
       }
     },
@@ -164,15 +194,15 @@ export function buatTetangga(alamat) {
       simpanKunci(baru);
       ingatWarga(hasil.aku);
       terkirim = JSON.stringify(rumah);
-      data = hasil;
+      peta.clear();
+      pasangData(hasil);
       status = 'buka';
     },
 
     async gantiNama(nama) {
       const hasil = await minta('PUT', 'nama', { nama });
       if (data?.aku) data.aku.nama = hasil.nama;
-      const rumahku = data?.rumah.find((r) => r.milikku);
-      if (rumahku) rumahku.nama = hasil.nama;
+      for (const r of peta.get(warga.kampung) ?? []) if (r.milikku) r.nama = hasil.nama;
       ingatWarga({ ...warga, nama: hasil.nama });
     },
 
@@ -217,13 +247,15 @@ export function buatTetangga(alamat) {
       simpanKunci(baru);
       ingatKode(kodeRapi);
       ingatWarga(hasil.aku);
-      data = hasil;
+      peta.clear();
+      pasangData(hasil);
       status = 'buka';
     },
 
-    async sapa(petak, salam) {
-      const { baru } = await minta('POST', 'salam', { petak, salam });
-      data?.aku?.sudahDisapa.push(petak);
+    // Menyapa rumah di blok mana saja.
+    async sapa(kampung, petak, salam) {
+      const { baru } = await minta('POST', 'salam', { kampung, petak, salam });
+      data?.aku?.disapa?.push(nomorRumah(kampung, petak));
       return baru;
     },
 
@@ -242,6 +274,7 @@ export function buatTetangga(alamat) {
         if (galat.kode !== 401) throw galat;
       }
       simpanKunci(null);
+      peta.clear();
     },
   };
 }

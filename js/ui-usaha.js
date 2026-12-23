@@ -128,7 +128,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       return el('section', { kelas: 'tukang' },
         el('p', {}, el('strong', {}, 'Sedang mengantar. '), `Bawa ${kurir.isi} ke ${kurir.nama}.`),
         el('div', { kelas: 'dua' },
-          ui.modeDaftar() ? tombol('antar-pesanan', 'Antarkan', antarPesanan) : tombol('ke-pesanan', 'Datangi', () => { ui.lihatBlokku(kurir.ke); ui.datangi(kurir.ke); }),
+          ui.modeDaftar() ? tombol('antar-pesanan', 'Antarkan', antarPesanan) : tombol('ke-pesanan', 'Datangi', () => ui.datangi(kurir.ke)),
           tombol('batal-antar', 'Batalkan', () => aksi('batalAntar', {}, () => 'Pesanan dikembalikan ke Pasar.'), { kelas: 'pilih' })));
     }
     const sisa = u.sisaKurir ?? KURIR_SEHARI;
@@ -136,7 +136,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       el('h3', {}, 'Kurir desa'),
       el('p', {}, `Antar pesanan ke rumah warga. Upahnya ${UPAH_KURIR} koin, ditambah ${BONUS_KURIR} kalau cepat. Tidak memakai tenaga.`),
       tombol('ambil-pesanan', sisa ? `Ambil pesanan (sisa ${sisa})` : 'Pesanan hari ini habis', () => aksi('pesanan', {}, () => `Antar ${kurir.isi} ke ${kurir.nama}. Ikuti papan kuning.`, () => {
-        ui.lihatBlokku(kurir.ke);
+
         if (!ui.modeDaftar()) ui.tutup();
       }), { kelas: 'pilih', mati: !sisa }));
   }

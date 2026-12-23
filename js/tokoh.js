@@ -2,52 +2,79 @@
 // Tokoh sengaja dibuat tanpa wajah.
 
 import * as THREE from 'three';
-import { RUPA_AWAL, diDarat, diJembatanTaman } from './pilihan.js';
+import {
+  RUPA_AWAL, blokDi, diDarat, diJembatanTaman, diPerumahan, letakBlok, nomorDiSel,
+} from './pilihan.js';
 import { bentukBadan } from './rupa.js';
 import { GERAK, GERAK_KERJA, LAMA_KERJA } from './usaha.js';
 
 /* ---------- Peta: kotak-kotak kecil, boleh dilewati atau tidak ---------- */
 
 const UKURAN = 0.5;
-const SISI = 236; // jumlah kotak ke samping: 236 x 0,5 = 118, sampai ujung Pulau Jelajah
-const BARIS = 232; // jumlah kotak ke depan, sampai ujung kampung
-const AWAL = -34; // tepi kiri dan tepi belakang peta
+const AWAL_Z = -34; // tepi belakang peta
 const BADAN = 0.35;
+const PINGGIR = 80; // kotak tambahan di sekeliling dua titik saat mencari jalan
 
 export function buatPeta(rintangan) {
-  const halang = new Uint8Array(SISI * BARIS);
-  const tengah = (i) => (i + 0.5) * UKURAN + AWAL;
-  const keSel = (v) => Math.floor((v - AWAL) / UKURAN);
+  let AWAL_X = -34; // tepi kiri peta
+  let SISI = 0; // jumlah kotak ke samping
+  let BARIS = 0; // jumlah kotak ke depan
+  let halang = new Uint8Array(0);
+  let jumlahBlok = 1;
+  let jembatanBuka = false;
+  const tengahX = (i) => (i + 0.5) * UKURAN + AWAL_X;
+  const tengahZ = (j) => (j + 0.5) * UKURAN + AWAL_Z;
+  const selX = (x) => Math.floor((x - AWAL_X) / UKURAN);
+  const selZ = (z) => Math.floor((z - AWAL_Z) / UKURAN);
   const jepit = (v, batas) => Math.min(batas - 1, Math.max(0, v));
 
-  for (let j = 0; j < BARIS; j++) {
-    for (let i = 0; i < SISI; i++) if (!diDarat(tengah(i), tengah(j), 1)) halang[j * SISI + i] = 1;
-  }
-  // Tiap rintangan cukup menandai kotak di sekitarnya.
-  for (const r of rintangan) {
-    const jari = r.jari + BADAN;
-    for (let j = jepit(keSel(r.z - jari), BARIS); j <= jepit(keSel(r.z + jari), BARIS); j++) {
-      for (let i = jepit(keSel(r.x - jari), SISI); i <= jepit(keSel(r.x + jari), SISI); i++) {
-        if (Math.hypot(tengah(i) - r.x, tengah(j) - r.z) < jari) halang[j * SISI + i] = 1;
+  // Menyusun ulang peta. Dipanggil lagi setiap kali ada blok baru.
+  function susun(jumlah, daftar) {
+    jumlahBlok = jumlah;
+    let kiri = -34;
+    let kanan = 84; // ujung Pulau Jelajah
+    let depan = 82; // ujung Blok 1
+    for (let n = 2; n <= jumlah; n++) {
+      const b = letakBlok(n);
+      kiri = Math.min(kiri, b.x - 21);
+      kanan = Math.max(kanan, b.x + 21);
+      depan = Math.max(depan, b.z + 21);
+    }
+    AWAL_X = kiri;
+    SISI = Math.ceil((kanan - kiri) / UKURAN);
+    BARIS = Math.ceil((depan - AWAL_Z) / UKURAN);
+    halang = new Uint8Array(SISI * BARIS);
+    for (let j = 0; j < BARIS; j++) {
+      for (let i = 0; i < SISI; i++) if (!diDarat(tengahX(i), tengahZ(j), 1, jumlah)) halang[j * SISI + i] = 1;
+    }
+    // Tiap rintangan cukup menandai kotak di sekitarnya.
+    for (const r of daftar) {
+      const jari = r.jari + BADAN;
+      for (let j = jepit(selZ(r.z - jari), BARIS); j <= jepit(selZ(r.z + jari), BARIS); j++) {
+        for (let i = jepit(selX(r.x - jari), SISI); i <= jepit(selX(r.x + jari), SISI); i++) {
+          if (Math.hypot(tengahX(i) - r.x, tengahZ(j) - r.z) < jari) halang[j * SISI + i] = 1;
+        }
       }
     }
+    aturJembatan(jembatanBuka);
   }
 
   // Jembatan Taman baru bisa dilewati setelah proyeknya selesai.
   function aturJembatan(terbuka) {
-    for (let j = 0; j < BARIS; j++) {
-      for (let i = 0; i < SISI; i++) {
-        const x = tengah(i);
-        const z = tengah(j);
+    jembatanBuka = terbuka;
+    for (let j = 0; j < selZ(38); j++) {
+      for (let i = selX(30); i < selX(45); i++) {
+        const x = tengahX(i);
+        const z = tengahZ(j);
         if (diJembatanTaman(x, z)) halang[j * SISI + i] = terbuka && diDarat(x, z, 1) ? 0 : 1;
       }
     }
   }
-  aturJembatan(false);
+  susun(1, rintangan);
 
   function bebas(x, z) {
-    const i = keSel(x);
-    const j = keSel(z);
+    const i = selX(x);
+    const j = selZ(z);
     return i >= 0 && j >= 0 && i < SISI && j < BARIS && !halang[j * SISI + i];
   }
 
@@ -63,15 +90,15 @@ export function buatPeta(rintangan) {
 
   // Kotak bebas terdekat, misalnya saat yang diketuk adalah pohon.
   function selTerdekat(x, z) {
-    const ci = jepit(keSel(x), SISI);
-    const cj = jepit(keSel(z), BARIS);
+    const ci = jepit(selX(x), SISI);
+    const cj = jepit(selZ(z), BARIS);
     let hasil = -1;
     let terdekat = Infinity;
     for (let r = 0; r < BARIS && hasil < 0; r++) {
       for (let j = Math.max(0, cj - r); j <= Math.min(BARIS - 1, cj + r); j++) {
         for (let i = Math.max(0, ci - r); i <= Math.min(SISI - 1, ci + r); i++) {
           if (halang[j * SISI + i]) continue;
-          const d = Math.hypot(tengah(i) - x, tengah(j) - z);
+          const d = Math.hypot(tengahX(i) - x, tengahZ(j) - z);
           if (d < terdekat) {
             terdekat = d;
             hasil = j * SISI + i;
@@ -82,18 +109,65 @@ export function buatPeta(rintangan) {
     return hasil;
   }
 
-  // Algoritma A*: selalu memeriksa kotak yang paling menjanjikan lebih dulu.
-  function cariJalur(dari, ke) {
-    if (bebas(ke.x, ke.z) && lurus(dari, ke)) return [{ x: ke.x, z: ke.z }];
-    const awal = selTerdekat(dari.x, dari.z);
-    const akhir = selTerdekat(ke.x, ke.z);
-    const ai = akhir % SISI;
-    const aj = (akhir - ai) / SISI;
-    const sisa = (n) => Math.hypot((n % SISI) - ai, Math.floor(n / SISI) - aj);
+  // Jembatan yang harus dilewati dari satu blok ke blok lain, dicari per blok supaya tetap cepat di peta besar.
+  function lewatJembatan(dari, ke) {
+    const nomor = (t) => (diPerumahan(t.x, t.z) ? Math.min(jumlahBlok, blokDi(t.x, t.z)) : 1);
+    const awal = nomor(dari);
+    const akhir = nomor(ke);
+    if (awal === akhir) return [];
+    const asal = new Map([[akhir, null]]); // ditelusuri dari tujuan supaya urutannya langsung benar
+    const antre = [akhir];
+    for (let k = 0; k < antre.length && !asal.has(awal); k++) {
+      const { kol, baris } = letakBlok(antre[k]);
+      for (const [dk, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = nomorDiSel(kol + dk, baris + db);
+        if (n > jumlahBlok || asal.has(n)) continue;
+        asal.set(n, antre[k]);
+        antre.push(n);
+      }
+    }
+    const titik = [];
+    for (let n = awal; asal.get(n); n = asal.get(n)) {
+      const a = letakBlok(n);
+      const b = letakBlok(asal.get(n));
+      titik.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 + (a.baris === b.baris ? 1.9 : 0) });
+    }
+    return titik;
+  }
 
-    const biaya = new Float32Array(SISI * BARIS).fill(Infinity);
-    const asal = new Int32Array(SISI * BARIS).fill(-1);
-    const selesai = new Uint8Array(SISI * BARIS);
+  function cariJalur(dari, ke) {
+    const jalur = [];
+    let kini = dari;
+    for (const t of [...lewatJembatan(dari, ke), ke]) {
+      const potongan = cariPotongan(kini, t);
+      jalur.push(...potongan);
+      kini = potongan.at(-1) ?? kini;
+    }
+    return jalur;
+  }
+
+  // Algoritma A*: selalu memeriksa kotak yang paling menjanjikan lebih dulu.
+  function cariPotongan(dari, ke) {
+    if (bebas(ke.x, ke.z) && lurus(dari, ke)) return [{ x: ke.x, z: ke.z }];
+    const selAwal = selTerdekat(dari.x, dari.z);
+    const selAkhir = selTerdekat(ke.x, ke.z);
+    // Cukup memeriksa daerah di sekitar kedua titik.
+    const [i1, i2] = [selAwal % SISI, selAkhir % SISI];
+    const [j1, j2] = [Math.floor(selAwal / SISI), Math.floor(selAkhir / SISI)];
+    const kiri = Math.max(0, Math.min(i1, i2) - PINGGIR);
+    const atas = Math.max(0, Math.min(j1, j2) - PINGGIR);
+    const lebar = Math.min(SISI, Math.max(i1, i2) + PINGGIR + 1) - kiri;
+    const panjang = Math.min(BARIS, Math.max(j1, j2) + PINGGIR + 1) - atas;
+    const tutup = (i, j) => halang[(j + atas) * SISI + i + kiri];
+    const awal = (j1 - atas) * lebar + i1 - kiri;
+    const akhir = (j2 - atas) * lebar + i2 - kiri;
+    const ai = i2 - kiri;
+    const aj = j2 - atas;
+    const sisa = (n) => Math.hypot((n % lebar) - ai, Math.floor(n / lebar) - aj);
+
+    const biaya = new Float32Array(lebar * panjang).fill(Infinity);
+    const asal = new Int32Array(lebar * panjang).fill(-1);
+    const selesai = new Uint8Array(lebar * panjang);
     const antre = []; // tumpukan biner [nilai, kotak], terkecil di depan
     const masuk = (nilai, n) => {
       let k = antre.push([nilai, n]) - 1;
@@ -132,17 +206,17 @@ export function buatPeta(rintangan) {
       selesai[n] = 1;
       if (sisa(n) < sisa(terbaik)) terbaik = n;
       if (n === akhir) break;
-      const i = n % SISI;
-      const j = (n - i) / SISI;
+      const i = n % lebar;
+      const j = (n - i) / lebar;
       for (let dj = -1; dj <= 1; dj++) {
         for (let di = -1; di <= 1; di++) {
           if (!di && !dj) continue;
           const ni = i + di;
           const nj = j + dj;
-          if (ni < 0 || nj < 0 || ni >= SISI || nj >= BARIS) continue;
-          const m = nj * SISI + ni;
+          if (ni < 0 || nj < 0 || ni >= lebar || nj >= panjang) continue;
+          const m = nj * lebar + ni;
           // Tidak boleh menyerobot sudut rintangan.
-          if (halang[m] || halang[j * SISI + ni] || halang[nj * SISI + i]) continue;
+          if (tutup(ni, nj) || tutup(ni, j) || tutup(i, nj)) continue;
           const b = biaya[n] + (di && dj ? Math.SQRT2 : 1);
           if (b >= biaya[m]) continue;
           biaya[m] = b;
@@ -153,7 +227,8 @@ export function buatPeta(rintangan) {
     }
 
     const titik = [];
-    for (let n = terbaik; n !== -1; n = asal[n]) titik.unshift({ x: tengah(n % SISI), z: tengah(Math.floor(n / SISI)) });
+    for (let n = terbaik; n !== -1; n = asal[n]) titik.push({ x: tengahX((n % lebar) + kiri), z: tengahZ(Math.floor(n / lebar) + atas) });
+    titik.reverse();
     if (terbaik === akhir && bebas(ke.x, ke.z)) titik.push({ x: ke.x, z: ke.z });
 
     // Luruskan jalur: lewati titik yang tidak perlu supaya jalannya wajar.
@@ -175,7 +250,7 @@ export function buatPeta(rintangan) {
     return jalur;
   }
 
-  return { bebas, cariJalur, aturJembatan };
+  return { bebas, cariJalur, aturJembatan, susun };
 }
 
 /* ---------- Tokoh ---------- */
@@ -571,6 +646,7 @@ export function buatTokoh(rintangan) {
     berhenti,
     bebas: peta.bebas,
     aturJembatan: peta.aturJembatan,
+    aturLuas: peta.susun,
     hadapKe,
     aturRupa,
     aturGerak: badan.aturGerak,

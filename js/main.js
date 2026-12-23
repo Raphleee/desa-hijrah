@@ -2,7 +2,9 @@
 
 import { buatProgres } from './progres.js';
 import { buatUI, muatData } from './ui.js';
-import { JELAJAH, JUMLAH_PETAK, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, diDarat, diJelajah } from './pilihan.js';
+import {
+  JELAJAH, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, blokDi, diDarat, diJelajah, diPerumahan, letakBlok, namaBlok, nomorRumah,
+} from './pilihan.js';
 import { buatTetangga } from './tetangga.js';
 import { GERAK_KERJA } from './usaha.js';
 
@@ -42,7 +44,9 @@ const SUDUT = {
   warga: { arah: 0.42, tinggi: 1.12, jarak: 13, y: 1.4 },
 };
 
-async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAntar) {
+const JAUH_DELMAN = 130; // tujuan yang lebih jauh dari ini diantar delman, supaya tidak perlu berjalan lama
+
+async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAntar, saatPindahBlok) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
   const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }] = await Promise.all([
     import('three'),
@@ -66,6 +70,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   const desa = buatDesa();
   const tokoh = buatTokoh(desa.rintangan);
   const alam = buatAlam(scene);
+  desa.pakaiAir(alam.bahanAir);
 
   const penanda = new THREE.Mesh(
     new THREE.RingGeometry(0.38, 0.55, 24).rotateX(-Math.PI / 2),
@@ -148,12 +153,65 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   labelKurir.aktif = false;
   label.push(labelTugas, labelKurir);
   // Nama rumah tetangga hanya tampil saat tokoh sudah dekat. Rumah sendiri terlihat dari seluruh perumahan.
-  const labelTetangga = Array.from({ length: JUMLAH_PETAK }, (_, i) => {
-    const l = buatLabel('', desa.tempat[`tetangga${i}`], () => kunjungi(`tetangga${i}`));
+  // Papannya dipakai bergantian, jadi jumlahnya tetap sedikit walau rumahnya seribu.
+  const papanBergantian = (jumlah) => Array.from({ length: jumlah }, () => {
+    const l = buatLabel('', { x: 0, z: 0, tinggi: 0 }, () => kunjungi(l.id));
     l.aktif = false;
+    l.id = null;
     return l;
   });
-  label.push(...labelTetangga);
+  const labelTetangga = papanBergantian(12);
+  const labelBlok = papanBergantian(8);
+  for (const l of labelBlok) l.tombol.classList.add('label-blok');
+  label.push(...labelTetangga, ...labelBlok);
+
+  // tujuan: daftar { id, teks } yang harus tampil sekarang.
+  function bagikanPapan(papan, tujuan) {
+    const perlu = new Map(tujuan.map((t) => [t.id, t.teks]));
+    for (const l of papan) if (!perlu.has(l.id)) { l.id = null; l.aktif = false; }
+    for (const [id, teks] of perlu) {
+      const l = papan.find((p) => p.id === id) ?? papan.find((p) => p.id === null);
+      if (!l) break;
+      l.id = id;
+      l.k = desa.tempat[id];
+      l.aktif = true;
+      if (l.isi.textContent === teks) continue;
+      l.isi.textContent = teks;
+      l.lebar = l.tombol.offsetWidth || l.lebar;
+    }
+  }
+
+  let jumlahBlok = 1; // blok yang tampil di layar ini
+  let blokServer = 1; // blok yang benar-benar ada. Berbeda hanya saat admin mencoba desa ramai
+  let blokSini = 1;
+  let isiBlok = new Map(); // nomor blok -> jumlah rumah yang diketahui
+
+  function perbaruiPapanRumah() {
+    const { x, z } = tokoh.grup.position;
+    const dekat = desa.rumahTampil
+      .filter((k) => k.r.nama && (Math.hypot(k.x - x, k.z - z) < 9 || (k.r.milikku && diPerumahan(x, z))))
+      .map((k) => ({ id: `tetangga${k.no}`, teks: k.r.milikku ? `${k.r.nama} (kamu)` : k.r.nama }));
+    bagikanPapan(labelTetangga, dekat);
+    const blokLain = [];
+    if (jumlahBlok > 1 && diPerumahan(x, z)) {
+      for (let n = 1; n <= jumlahBlok; n++) {
+        const b = letakBlok(n);
+        if (n !== blokSini && Math.hypot(b.x - x, b.z - z) < 66) blokLain.push({ id: `blok${n}`, teks: `Blok ${namaBlok(n)}${isiBlok.has(n) ? ` · ${isiBlok.get(n)} rumah` : ''}` });
+      }
+    }
+    bagikanPapan(labelBlok, blokLain.slice(0, labelBlok.length));
+  }
+
+  // Tokoh masuk ke blok lain: yang digambar rinci ikut berpindah.
+  function periksaBlok() {
+    const { x, z } = tokoh.grup.position;
+    const n = diPerumahan(x, z) ? Math.min(jumlahBlok, blokDi(x, z)) : 1;
+    if (n === blokSini) return;
+    blokSini = n;
+    desa.aturPusat(n);
+    saatPindahBlok(n, false);
+    mintaGambar();
+  }
   const orang = buatKerumunan(scene, (...isi) => {
     const l = buatLabel(...isi);
     label.push(l);
@@ -167,11 +225,11 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   function perbaruiLabel() {
     const terpasang = [];
     labelKampung.k = tokoh.grup.position.z > 38 ? desa.tempat.kampung : DI_JEMBATAN;
-    for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && (tokoh.jarakKe(l.k) < 9 || (l.milikku && tokoh.grup.position.z > 38));
+    perbaruiPapanRumah();
     for (const l of labelKerja) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 19;
     for (const l of label) {
       if (l.orang) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 26;
-      const kejauhan = !dariAtas() && l !== labelTugas && l !== labelKurir && tokoh.jarakKe(l.k) > 30;
+      const kejauhan = !dariAtas() && l !== labelTugas && l !== labelKurir && tokoh.jarakKe(l.k) > (labelBlok.includes(l) ? 66 : 30);
       titik.set(l.k.x, l.k.tinggi, l.k.z).project(kamera);
       const y = (1 - titik.y) / 2 * window.innerHeight;
       // Papan di balik judul halaman (120 px teratas) disembunyikan.
@@ -278,7 +336,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       return { pusat: new THREE.Vector3(JELAJAH.x, 0, JELAJAH.z), jarak: sempit ? 52 : 34, tinggi: 0.9, arah: 0.42, gx: 0, gy: 0 };
     }
     if (tokoh.grup.position.z > 38) {
-      return { pusat: new THREE.Vector3(KAMPUNG.x, 0, KAMPUNG.z), jarak: sempit ? 88 : 50, tinggi: 0.9, arah: 0.42, gx: 0, gy: 0 };
+      // Kalau sudah ada beberapa blok, blok tetangganya ikut terlihat.
+      const b = letakBlok(blokSini);
+      const jarak = jumlahBlok > 1 ? (sempit ? 150 : 96) : (sempit ? 88 : 50);
+      const dekat = desa.blokSekitar;
+      const tengah = (sumbu) => (b[sumbu] + dekat.reduce((n, d) => n + d[sumbu], 0) / dekat.length) / 2;
+      return { pusat: new THREE.Vector3(tengah('x'), 0, tengah('z')), jarak, tinggi: 0.9, arah: 0.42, gx: 0, gy: 0 };
     }
     return { pusat: new THREE.Vector3(0, 0, sempit ? 0 : 1), jarak: sempit ? 138 : 78, tinggi: 0.98, arah: 0.42, gx: 0, gy: 0 };
   }
@@ -292,7 +355,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   function jarakLapang(x, z) {
     const ux = Math.sin(lihat.arah);
     const uz = Math.cos(lihat.arah);
-    const rumahIsi = labelTetangga.filter((l) => l.isi.textContent !== '').map((l) => ({ x: l.k.x, z: l.k.z, jari: 2 }));
+    const rumahIsi = desa.rumahTampil.map((k) => ({ x: k.x, z: k.z, jari: 2 }));
     let hasil = 12;
     for (const r of [...desa.tinggi, ...rumahIsi]) {
       const dx = r.x - x;
@@ -379,9 +442,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
 
   function batasiGeser() {
     const t = kontrol.target;
-    if (diDarat(t.x, t.z, 2) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 3 && t.x > 28 && t.x < 46)) return;
+    if (diDarat(t.x, t.z, 2, jumlahBlok) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 3 && t.x > 28 && t.x < 46)) return;
     // Kembali ke pulau yang paling dekat.
-    const pulau = [{ x: 0, z: 0, jari: BATAS_GESER }, ...[TAMAN, KAMPUNG, JELAJAH].map((p) => ({ ...p, jari: p.jari - 2 }))]
+    const blok = Array.from({ length: jumlahBlok }, (_, i) => ({ ...letakBlok(i + 1), jari: KAMPUNG.jari }));
+    const pulau = [{ x: 0, z: 0, jari: BATAS_GESER }, ...[TAMAN, JELAJAH, ...blok].map((p) => ({ ...p, jari: p.jari - 2 }))]
       .map((p) => ({ ...p, jauh: Math.hypot(t.x - p.x, t.z - p.z) - p.jari }))
       .reduce((a, b) => (b.jauh < a.jauh ? b : a));
     const jauh = Math.hypot(t.x - pulau.x, t.z - pulau.z);
@@ -526,6 +590,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       id = diJelajah(x, z) ? 'perahu' : 'dermaga';
     } else if (id !== 'dermaga' && id !== 'perahu') tujuanLayar = null;
     const p = desa.pintu[id];
+    if (!p) return;
+    if (!diJelajah(x, z) && tokoh.jarakKe(p) > JAUH_DELMAN) naikDelman(p);
     // Sudah di depan pintu, atau mengetuk dua kali karena tidak sabar: langsung masuk.
     if (menuju === id || tokoh.jarakKe(p) < 1.5) {
       saatSampai(id);
@@ -533,6 +599,18 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     }
     menuju = id;
     jalanKe(p.x, p.z, () => saatSampai(id));
+  }
+
+  // Turun di jalan utama blok tujuan, atau di dekat gapura kalau tujuannya di desa. Sisanya berjalan kaki.
+  function naikDelman(p) {
+    const turun = diPerumahan(p.x, p.z) ? desa.pintu[`blok${blokDi(p.x, p.z)}`] : desa.pintu.kampung;
+    berhentiJalan();
+    tokoh.grup.position.set(turun.x, 0, turun.z);
+    periksaBlok();
+    pandangJauh = false;
+    aturLeluasa(leluasa);
+    terbangKe(sudutTokoh(), 900);
+    saatPindahBlok(blokSini, true);
   }
 
   function berhentiJalan() {
@@ -793,7 +871,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
 
   function bangunanDi(e) {
     arahkanPelacak(e);
-    return pelacak.intersectObjects(desa.sasaran, false)[0]?.object.userData.id;
+    const kena = pelacak.intersectObjects(desa.sasaran, false)[0];
+    return kena && (kena.object.userData.ids?.[kena.instanceId] ?? kena.object.userData.id);
   }
 
   kanvas.addEventListener('pointerdown', (e) => {
@@ -817,7 +896,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       kunjungi(id);
       return;
     }
-    if (pelacak.ray.intersectPlane(lantai, titikTanah) && diDarat(titikTanah.x, titikTanah.z, -1)) {
+    if (pelacak.ray.intersectPlane(lantai, titikTanah) && diDarat(titikTanah.x, titikTanah.z, -1, jumlahBlok)) {
       menuju = null;
       jalanKe(titikTanah.x, titikTanah.z, null);
     }
@@ -903,6 +982,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       mintaGambar();
     }
 
+    periksaBlok();
     if (terbang) {
       majukanTerbang(waktu);
     } else if (leluasa && !dariAtas()) {
@@ -934,6 +1014,22 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   sesuaikanUkuran();
   pasangKamera(rumahKamera());
 
+  let posisiSah = { x: 0, z: 24 };
+
+  // Menyamakan peta dan jalan dengan jumlah blok.
+  function bukaBlok(jumlah) {
+    jumlahBlok = jumlah;
+    desa.aturLuas(jumlah);
+    tokoh.aturLuas(jumlah, desa.rintangan);
+    const { x, z } = tokoh.grup.position;
+    if (diPerumahan(x, z) && !diDarat(x, z, 0, jumlah)) { // bloknya hilang, misalnya percobaan admin selesai
+      berhentiJalan();
+      tokoh.grup.position.set(desa.pintu.kampung.x, 0, desa.pintu.kampung.z);
+      if (ikuti && leluasa) pasangKamera(sudutTokoh());
+    }
+    periksaBlok();
+  }
+
   return {
     zoom,
     kunjungi,
@@ -954,6 +1050,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
         break;
       }
       tokoh.grup.position.set(x, 0, z);
+      periksaBlok();
       if (!desa.pintu[id]) { // tamu datang dari luar dan menghadap gerbang
         tokoh.grup.rotation.y = Math.PI;
         tokoh.hadapKe(Math.PI);
@@ -1018,25 +1115,31 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       mintaGambar();
     },
     aturKebun: desa.aturKebun,
-    aturKampung(rumah, blok, penduduk = 0) {
-      desa.aturKampung(rumah);
+    // rumah: semua rumah yang sudah diketahui. jumlah: blok yang tampil. sungguhan: blok yang ada di server.
+    aturKampung(rumah, { jumlah, sungguhan, penduduk = 0 }) {
+      blokServer = sungguhan;
+      if (jumlah !== jumlahBlok) bukaBlok(jumlah);
+      isiBlok = new Map();
+      for (const r of rumah) isiBlok.set(r.kampung, (isiBlok.get(r.kampung) ?? 0) + 1);
       desa.aturPenduduk(penduduk);
-      labelKampung.isi.textContent = blok ? `Perumahan · Blok ${blok} · ${rumah.length} dari ${JUMLAH_PETAK} rumah` : 'Perumahan Warga';
+      desa.aturKampung(rumah);
+      labelKampung.isi.textContent = penduduk ? `Perumahan Warga · ${penduduk} rumah · ${jumlah} blok` : 'Perumahan Warga';
       labelKampung.lebar = labelKampung.tombol.offsetWidth || labelKampung.lebar;
-      labelTetangga.forEach((l, i) => {
-        const r = rumah.find((d) => d.petak === i);
-        l.milikku = Boolean(r?.milikku);
-        l.isi.textContent = r ? (r.milikku ? `${r.nama} (kamu)` : r.nama) : '';
-        l.lebar = l.tombol.offsetWidth || l.lebar;
-      });
       mintaGambar();
     },
+    bukaBlok,
+    get blokSini() { return blokSini; },
     aturProyek(jumlah) {
       tokoh.aturJembatan(desa.aturProyek(jumlah));
       mintaGambar();
     },
     diKampung: () => tokoh.grup.position.z > 38,
-    posisi: () => berlayar?.asal ?? tokoh.grup.position, // selama berlayar, yang dikabarkan tempat berangkatnya
+    // Selama berlayar, yang dikabarkan tempat berangkatnya. Blok percobaan admin tidak dikabarkan ke server.
+    posisi() {
+      const p = berlayar?.asal ?? tokoh.grup.position;
+      if (!diPerumahan(p.x, p.z) || diDarat(p.x, p.z, 0, blokServer)) posisiSah = { x: p.x, z: p.z };
+      return posisiSah;
+    },
     aturOrang(daftar, jeda) {
       orang.atur(daftar, jeda);
       mintaGambar();
@@ -1141,6 +1244,7 @@ async function mulai() {
       (id) => ui?.sampai(id),
       (langkah) => ui?.majuTugas(langkah),
       () => ui?.antarPesanan(),
+      (nomor, diantar) => ui?.pindahBlok(nomor, diantar),
     ).catch((galat) => {
       console.warn('Tampilan 3D tidak tersedia, memakai versi daftar.', galat);
       return null;
@@ -1151,7 +1255,9 @@ async function mulai() {
   dunia?.aturRupa(progres.rupa);
   const tetangga = buatTetangga(data.konfigurasi.alamatServer ?? '');
   // Warga mulai di depan rumahnya.
-  dunia?.mulaiDi(tetangga.warga ? `tetangga${tetangga.warga.petak}` : null);
+  const { warga } = tetangga;
+  if (warga) dunia?.bukaBlok(warga.kampung);
+  dunia?.mulaiDi(warga ? `tetangga${nomorRumah(warga.kampung, warga.petak)}` : null);
   ui = buatUI({ data, progres, dunia, tetangga });
   // Sentuhan di desa menghentikan tur kamera.
   kanvas.addEventListener('pointerdown', () => dunia?.hentikanTur());

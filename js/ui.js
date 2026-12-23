@@ -7,7 +7,7 @@ import { KOTAK_ADMIN, buatUiAdmin, tulisHadiah } from './ui-admin.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
 import {
   AKSESORI, CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
-  TAMBAHAN, TINGKAT_DESA, WARGA, WARNA_ATAP, WARNA_BAJU, WARNA_KULIT, kemajuanProyek, namaBlok, tingkatDesa, tugasUntuk,
+  TAMBAHAN, TINGKAT_DESA, WARGA, WARNA_ATAP, WARNA_BAJU, WARNA_KULIT, kemajuanProyek, namaBlok, nomorRumah, tingkatDesa, tugasUntuk,
 } from './pilihan.js';
 
 const PENANDA_ISI = '[ISI'; // awal teks yang belum diisi
@@ -322,7 +322,11 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     dunia?.aturSepeda(bersepeda());
     dunia?.aturProyek(tetangga.proyek);
     dunia?.aturTugas(warga() ? tugas() : null);
-    dunia?.aturKampung(rumahTerlihat(), blokTerlihat() ? namaBlok(blokTerlihat()) : '', pratinjau ?? penduduk());
+    dunia?.aturKampung(pratinjau ? rumahContoh(pratinjau) : semuaRumah(), {
+      jumlah: Math.max(tetangga.jumlahBlok, pratinjau ? Math.ceil(pratinjau / JUMLAH_PETAK) : 1),
+      sungguhan: tetangga.jumlahBlok,
+      penduduk: pratinjau ?? penduduk(),
+    });
     document.getElementById('jumlah').textContent = warga() ? `${progres.bahan} bahan · ${usaha.koin()} koin` : 'Tamu';
     document.getElementById('tombol-kegiatan').replaceChildren(
       ...(warga() ? ['Kegiatan ', el('span', { id: 'hitung-kegiatan' }, `${progres.kegiatanSelesai}/3`)] : ['Daftar jadi warga']),
@@ -367,8 +371,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         popup.close();
       },
       namaTahap: (n) => TAHAP_RUMAH[n].nama,
-      // Tujuan di perumahan hanya benar kalau blok sendiri yang sedang tampil.
-      lihatBlokku(ke) { if (ke.startsWith('tetangga') && blokTerlihat() !== warga()?.kampung) muatKampung(warga().kampung); },
+
       isiRuang: () => (ruang && ruangku ? ruang.daftar : null),
       pasangPerabot(id, nama) {
         popup.close();
@@ -470,7 +473,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   }
 
   function bertamu(r) {
-    denganServer(() => tetangga.ruang(tetangga.data.kampung, r.petak), (isi) => {
+    denganServer(() => tetangga.ruang(r.kampung, r.petak), (isi) => {
       setelahTutup = () => masukRumah({ ...isi, milikku: false });
       popup.close();
       return `Assalamu’alaikum. Kamu bertamu ke ${isi.nama}.`;
@@ -505,10 +508,54 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     if (await tetangga.kabarkan(bentukRumahku())) await muatKampung(tetangga.data?.kampung);
   }
 
-  // Saat server istirahat, rumah sendiri tetap berdiri di petaknya.
+  // Blok yang sedang dibuka di panel Perumahan Warga.
   const blokTerlihat = () => tetangga.data?.kampung ?? warga()?.kampung ?? null;
-  const rumahTerlihat = () => tetangga.data?.rumah
-    ?? (warga() ? [{ petak: warga().petak, nama: warga().nama, milikku: true, ...bentukRumahku() }] : []);
+
+
+  // Semua rumah yang diketahui, dari blok mana pun. "no" adalah nomor rumah di seluruh desa.
+  const rumahkuSendiri = () => ({ ...warga(), no: nomorRumah(warga().kampung, warga().petak), milikku: true, ...bentukRumahku() });
+  function semuaRumah() {
+    const semua = tetangga.semuaRumah;
+    return warga() && !semua.some((r) => r.milikku) ? [...semua, rumahkuSendiri()] : semua;
+  }
+  const idRumahku = () => `tetangga${nomorRumah(warga().kampung, warga().petak)}`;
+
+  // Untuk percobaan admin: rumah sungguhan ditambah rumah contoh tanpa nama sampai jumlahnya tercapai.
+  function rumahContoh(jumlah) {
+    const hasil = semuaRumah();
+    const terisi = new Set(hasil.map((r) => r.no));
+    for (let no = 0; hasil.length < jumlah; no++) {
+      if (terisi.has(no)) continue;
+      const petak = no % JUMLAH_PETAK;
+      hasil.push({
+        no, petak, kampung: Math.floor(no / JUMLAH_PETAK) + 1, nama: '', tahap: (no * 7) % 4, atap: (no * 3) % WARNA_ATAP.length,
+        tambahan: no % 2 ? ['taman'] : [], ragam: no % 3 ? ['lampu'] : [],
+      });
+    }
+    return hasil;
+  }
+
+  // Memuat rumah di sekitar tokoh, paling sering sekali tiap 8 detik kecuali tokohnya pindah blok.
+  let petaTerakhir = 0;
+  let petaDitunda = 0;
+  async function muatPeta(segera = false) {
+    if (!dunia || tetangga.status !== 'buka') return;
+    clearTimeout(petaDitunda);
+    const tunggu = petaTerakhir + 8000 - Date.now();
+    if (!segera && tunggu > 0) {
+      petaDitunda = setTimeout(muatPeta, tunggu);
+      return;
+    }
+    petaTerakhir = Date.now();
+    if (await tetangga.muatPeta(dunia.blokSini)) sinkronWarga();
+  }
+
+  // Dipanggil dunia 3D saat tokoh masuk ke blok lain.
+  function pindahBlok(nomor, diantar) {
+    if (diantar) kabari(dunia.diKampung() ? `Jauh juga, jadi kamu naik delman ke Blok ${namaBlok(nomor)}.` : 'Jauh juga, jadi kamu naik delman ke desa.');
+    else if (dunia.diKampung() && !popup.open) kabari(`Kamu sampai di Blok ${namaBlok(nomor)}.`);
+    muatPeta(true);
+  }
 
   function tampilkanKampung() {
     sinkronWarga();
@@ -529,6 +576,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     if (tadiTamu && warga()) menjadiWarga();
     else usaha.sinkron();
     tampilkanKampung();
+    muatPeta(true);
     terimaHadiah();
     kabarkanRumah(); // rumah mungkin bertambah saat server sedang istirahat
   }
@@ -563,6 +611,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     saatDisapa: (nama, teks) => kabari(`${nama}: “${teks}” Ketuk orangnya untuk membalas.`),
     saatDatang: (nama, sudahAda) => { if (!popup.open) kabari(`${sebutNama(nama)} ${sudahAda ? 'sedang ada di' : 'datang ke'} desa.`); },
     saatTersambung: () => muatKampung(),
+    saatPeta: () => muatPeta(),
     saatHadiah: (nomor) => { if (nomor > progres.hadiah && !sibuk) muatKampung(blokTerlihat()); },
     saatProyek: () => {
       dunia.aturProyek(tetangga.proyek);
@@ -780,7 +829,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       el('div', { kelas: 'dua', role: 'group', 'aria-label': 'Saat berjalan di desa' }, tombol('Terlihat warga lain', false), tombol('Tidak terlihat', true)));
   }
 
-  const rumahDi = (petak) => rumahTerlihat().find((r) => r.petak === petak);
+  const rumahDi = (no) => semuaRumah().find((r) => r.no === no);
 
   // Dipakai untuk mendaftar dan untuk mengganti nama.
   function formulirNama(teksTombol, kirim) {
@@ -920,11 +969,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     ];
   }
 
-  // Tokoh berjalan ke rumahnya sendiri. Kalau sedang melihat blok lain, bloknya diganti dulu.
   function keRumahku() {
-    if (blokTerlihat() !== warga().kampung) muatKampung(warga().kampung);
     if (modeDaftar) buka('desaku');
-    else datangi(`tetangga${warga().petak}`);
+    else datangi(idRumahku());
   }
 
   function bukaRumahku() {
@@ -932,19 +979,17 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       buka('balai');
       return;
     }
-    if (blokTerlihat() !== warga().kampung) muatKampung(warga().kampung);
     buka('desaku');
   }
 
-  function tombolSalam(petak) {
-    const { aku, data: isi } = tetangga;
+  function tombolSalam(r) {
+    const { aku } = tetangga;
     if (!aku) return ajakanDaftar('Hanya warga yang bisa mengirim salam. Mendaftar gratis.');
-    if (aku.kampung !== isi.kampung) return el('p', { kelas: 'keterangan' }, 'Kamu bisa menyapa tetangga di blokmu sendiri.');
-    if (aku.sudahDisapa.includes(petak)) return el('p', { kelas: 'tukang' }, 'Kamu sudah menyapa rumah ini hari ini.');
+    if (aku.disapa?.includes(r.no)) return el('p', { kelas: 'tukang' }, 'Kamu sudah menyapa rumah ini hari ini.');
     return el('div', { kelas: 'pilihan' }, SALAM_TETANGGA.map((teks, i) => el('button', {
       type: 'button',
       kelas: 'pilih',
-      klik: () => denganServer(() => tetangga.sapa(petak, i), () => 'Salammu sudah sampai.'),
+      klik: () => denganServer(() => tetangga.sapa(r.kampung, r.petak, i), () => 'Salammu sudah sampai.'),
     }, teks)));
   }
 
@@ -981,10 +1026,12 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       el('p', { id: 'isi-blok' }, el('strong', {}, `${rumah.length} dari ${JUMLAH_PETAK} lahan terisi. `),
         jumlahKampung > kampung ? `Ada ${jumlahKampung} blok di desa ini.`
           : kosong ? `Kalau penuh, Blok ${namaBlok(kampung + 1)} dibuka otomatis.` : `Warga berikutnya tinggal di Blok ${namaBlok(kampung + 1)}.`),
+      !modeDaftar && jumlahKampung > 1 && dunia.blokSini !== kampung
+        && el('button', { type: 'button', kelas: 'utama lebar', id: 'ke-blok', klik: () => datangi(`blok${kampung}`) }, `Pergi ke Blok ${namaBlok(kampung)}`),
       lain.length
         ? el('ul', {}, lain.map((r) => el('li', { kelas: 'kegiatan' },
           el('div', {}, el('strong', {}, r.nama), el('small', {}, `No. ${r.petak + 1} · ${TAHAP_RUMAH[r.tahap]?.nama ?? ''}`)),
-          !modeDaftar && el('button', { type: 'button', kelas: 'utama', 'aria-label': `Kunjungi ${r.nama}`, klik: () => datangi(`tetangga${r.petak}`) }, 'Kunjungi'))))
+          !modeDaftar && el('button', { type: 'button', kelas: 'utama', 'aria-label': `Kunjungi ${r.nama}`, klik: () => datangi(`tetangga${nomorRumah(kampung, r.petak)}`) }, 'Kunjungi'))))
         : el('p', { kelas: 'keterangan' }, warga()?.kampung === kampung ? 'Belum ada tetangga lain di blok ini.' : 'Belum ada warga di blok ini.'),
       jumlahKampung > 1 && el('div', { kelas: 'dua' },
         ke(kampung - 1, `Blok ${namaBlok(Math.max(1, kampung - 1))}`), ke(kampung + 1, `Blok ${namaBlok(kampung + 1)}`)));
@@ -1459,9 +1506,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         const r = rumahDi(tetanggaDipilih);
         if (!r) return [el('p', { kelas: 'pengantar' }, tetangga.status === 'buka' ? 'Rumah ini sudah tidak ada di sini.' : 'Perumahan sedang istirahat. Coba berkunjung lagi nanti.')];
         return [
+          el('p', { kelas: 'keterangan' }, alamatRumah(r.kampung, r.petak)),
           el('p', { kelas: 'pengantar' }, `Tetanggamu sudah membangun sampai tahap ${(TAHAP_RUMAH[r.tahap]?.nama ?? 'rumah').toLowerCase()}. Beri salam?`),
           el('button', { type: 'button', kelas: 'utama lebar', id: 'bertamu', klik: () => bertamu(r) }, 'Bertamu ke dalam'),
-          tombolSalam(r.petak),
+          tombolSalam(r),
         ];
       },
     },
@@ -1610,7 +1658,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     desaku: {
       judul: () => warga()?.nama ?? 'Rumahku',
       khususWarga: true,
-      tempat: () => (blokTerlihat() === warga().kampung ? `tetangga${warga().petak}` : 'tokoh'),
+      tempat: () => idRumahku(),
       isi: () => [
         el('p', { kelas: 'keterangan' }, alamatRumah(warga().kampung, warga().petak)),
         baruJadi && el('p', { kelas: 'tukang' }, el('strong', {}, `${baruJadi} sudah jadi!`), ' Terima kasih sudah sabar menunggu.'),
@@ -1713,14 +1761,21 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       return;
     }
     if (id.startsWith('tetangga')) {
-      const petak = Number(id.slice(8));
-      const r = rumahDi(petak);
+      const no = Number(id.slice(8));
+      const r = rumahDi(no);
       if (!r) {
         kabari(tetangga.status === 'buka' ? 'Kavling ini masih kosong.' : 'Perumahan sedang istirahat.');
         return;
       }
-      tetanggaDipilih = petak;
+      tetanggaDipilih = no;
       buka(r.milikku ? 'desaku' : 'tetangga', false, id);
+      return;
+    }
+    if (id.startsWith('blok')) {
+      const nomor = Number(id.slice(4));
+      if (nomor > tetangga.jumlahBlok) return; // blok percobaan admin
+      buka('kampung', false, id);
+      muatKampung(nomor);
       return;
     }
     if (!id.startsWith('warga')) {
@@ -1943,5 +1998,5 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   mulaiHari(true);
   muatKampung();
 
-  return { sampai, majuTugas, antarPesanan: usaha.antarPesanan };
+  return { sampai, majuTugas, pindahBlok, antarPesanan: usaha.antarPesanan };
 }

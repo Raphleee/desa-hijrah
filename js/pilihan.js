@@ -29,9 +29,9 @@ export function hasilHalaman({ ragam, tambahan }) {
 
 // Tingkat desa mengikuti jumlah rumah warga. Gedung dan lahannya bertambah sendiri.
 export const TINGKAT_DESA = [
-  { nama: 'Dusun', mulai: 0, tampak: 'Rumah dan kebun di pulau perumahan.' },
-  { nama: 'Desa', mulai: 25, tampak: 'Lahan baru dibuka di seberang laut, lengkap dengan rumah-rumahnya.' },
-  { nama: 'Desa Maju', mulai: 100, tampak: 'Jalan perumahan diaspal, dan deretan ruko mulai berdiri.' },
+  { nama: 'Dusun', mulai: 0, tampak: 'Tiap 12 rumah, blok baru dibuka dan tersambung jembatan.' },
+  { nama: 'Desa', mulai: 25, tampak: 'Umbul-umbul dipasang di jalan semua blok.' },
+  { nama: 'Desa Maju', mulai: 100, tampak: 'Jalan perumahan diaspal, dan deretan ruko mulai berdiri di seberang laut.' },
   { nama: 'Kota Kecil', mulai: 300, tampak: 'Gedung bertingkat dan lampu kota.' },
   { nama: 'Kota', mulai: 1000, tampak: 'Menara tinggi di tengah kota.' },
 ];
@@ -147,11 +147,50 @@ export const JARI_DESA = 34;
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
 export const TAMAN = { x: 51, z: 2, jari: 10 };
 export const JELAJAH = { x: 74, z: 24, jari: 9 }; // hanya bisa dicapai dengan perahu
+
+// Blok perumahan tersusun berpetak dan semuanya ada di peta yang sama. Blok 1 adalah KAMPUNG.
+// Blok berikutnya mengitari blok sebelumnya, jadi selalu bersebelahan: 5 blok di putaran pertama, 9 di putaran kedua.
+export const SEL_BLOK = 44; // jarak antarpusat blok
+export function nomorDiSel(kol, baris) {
+  const r = Math.max(Math.abs(kol), baris);
+  if (baris < 0) return Infinity;
+  if (!r) return 1;
+  const awal = r * (2 * r - 1);
+  if (kol === r) return awal + 1 + baris;
+  if (baris === r) return awal + 1 + r + (r - kol);
+  return awal + 1 + 3 * r + (r - baris);
+}
+export function letakBlok(nomor) {
+  let r = 0;
+  while ((r + 1) * (2 * r + 1) < nomor) r += 1;
+  const n = nomor - r * (2 * r - 1) - 1; // urutan di putaran ini, mulai dari 0
+  const [kol, baris] = !r ? [0, 0] : n <= r ? [r, n] : n <= 3 * r ? [2 * r - n, r] : [-r, 4 * r - n];
+  return { kol, baris, x: KAMPUNG.x + kol * SEL_BLOK, z: KAMPUNG.z + baris * SEL_BLOK };
+}
+// Nomor blok terdekat dari satu titik, tanpa melihat apakah blok itu sudah dibuka.
+export const blokDi = (x, z) => nomorDiSel(Math.round((x - KAMPUNG.x) / SEL_BLOK), Math.max(0, Math.round((z - KAMPUNG.z) / SEL_BLOK)));
+export const diPerumahan = (x, z) => z > 38;
+// Nomor rumah yang berlaku di seluruh desa, mulai dari 0.
+export const nomorRumah = (kampung, petak) => (kampung - 1) * JUMLAH_PETAK + petak;
+
+function diBlok(x, z, tepi, jumlah) {
+  if (z < 38) return false;
+  const kol = Math.round((x - KAMPUNG.x) / SEL_BLOK);
+  const baris = Math.max(0, Math.round((z - KAMPUNG.z) / SEL_BLOK));
+  if (nomorDiSel(kol, baris) > jumlah) return false;
+  const dx = x - KAMPUNG.x - kol * SEL_BLOK;
+  const dz = z - KAMPUNG.z - baris * SEL_BLOK;
+  if (Math.hypot(dx, dz) < KAMPUNG.jari - tepi) return true;
+  const setengah = 1.5 - tepi * 0.4; // jembatan antarblok
+  return (Math.abs(dz - 1.9) < setengah && Math.abs(dx) > 17 && nomorDiSel(kol + Math.sign(dx), baris) <= jumlah)
+    || (Math.abs(dx) < setengah && Math.abs(dz) > 17 && nomorDiSel(kol, baris + Math.sign(dz)) <= jumlah);
+}
+
 export const diJelajah = (x, z) => Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari;
 export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 1.6;
-export function diDarat(x, z, tepi = 0) {
+export function diDarat(x, z, tepi = 0, jumlahBlok = 1) {
   return Math.hypot(x, z) < JARI_DESA - tepi
-    || Math.hypot(x - KAMPUNG.x, z - KAMPUNG.z) < KAMPUNG.jari - tepi
+    || diBlok(x, z, tepi, jumlahBlok)
     || (Math.abs(x) < 1.5 - tepi * 0.4 && z > 30 && z < 43)
     || Math.hypot(x - TAMAN.x, z - TAMAN.z) < TAMAN.jari - tepi
     || Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari - tepi
