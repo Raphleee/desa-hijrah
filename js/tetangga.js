@@ -56,15 +56,16 @@ export function buatTetangga(alamat) {
     } catch { /* berlaku sampai halaman ditutup */ }
   }
 
-  async function minta(cara, jalur, isi) {
+  async function minta(cara, jalur, isi, { dikenal = true, keepalive = false } = {}) {
     const kepala = {};
-    if (kunci) kepala.Authorization = `Bearer ${kunci}`;
+    if (kunci && dikenal) kepala.Authorization = `Bearer ${kunci}`;
     if (isi) kepala['Content-Type'] = 'application/json';
     const jawaban = await fetch(`${alamat}api/${jalur}`, {
       method: cara,
       headers: kepala,
       body: isi && JSON.stringify(isi),
       credentials: 'omit',
+      keepalive,
       signal: AbortSignal.timeout(15000), // jaringan seluler bisa lambat
     });
     const hasil = await jawaban.json();
@@ -190,6 +191,13 @@ export function buatTetangga(alamat) {
       data?.aku?.sudahDisapa.push(petak);
       return baru;
     },
+
+    // Kabar posisi saat ini. "dikenal" false berarti hanya melihat, tidak terlihat.
+    hadir: (isi, dikenal) => minta('POST', 'hadir', isi, { dikenal }),
+    pamit() {
+      if (kunci) minta('POST', 'hadir', { pergi: true }, { keepalive: true }).catch(() => {}); // kalau gagal, server melupakannya sendiri
+    },
+    ucap: (ke, isi) => minta('POST', 'ucap', { ke, isi }),
 
     async pindah() {
       try {

@@ -24,11 +24,12 @@ const SUDUT = {
 
 async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
-  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }] = await Promise.all([
+  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }] = await Promise.all([
     import('three'),
     import('../lib/MapControls.js'),
     import('./desa.js'),
     import('./tokoh.js'),
+    import('./orang.js'),
   ]);
 
   const tenang = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -105,6 +106,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     return l;
   });
   label.push(...labelTetangga);
+  const orang = buatKerumunan(scene, (...isi) => {
+    const l = buatLabel(...isi);
+    label.push(l);
+    return l;
+  }, (l) => {
+    l.tombol.remove();
+    label.splice(label.indexOf(l), 1);
+  }, (id) => temui(id));
   const TINGGI_LABEL = 30;
 
   function perbaruiLabel() {
@@ -112,6 +121,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     labelKampung.k = tokoh.grup.position.z > 38 ? desa.tempat.kampung : DI_JEMBATAN;
     for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && (tokoh.jarakKe(l.k) < 9 || (l.milikku && tokoh.grup.position.z > 38));
     for (const l of label) {
+      if (l.orang) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 26;
       titik.set(l.k.x, l.k.tinggi, l.k.z).project(kamera);
       const y = (1 - titik.y) / 2 * window.innerHeight;
       // Papan di balik judul halaman (120 px teratas) disembunyikan.
@@ -297,7 +307,43 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     mintaGambar();
   }
 
+  // Mendatangi warga lain. Ia bisa saja terus berjalan, jadi jaraknya diperiksa lagi saat tiba.
+  function temui(id) {
+    const o = orang.posisi(id);
+    if (!o || tokoh.jarakKe(o) < 4) {
+      if (o) {
+        berhentiJalan();
+        tokoh.hadapKe(Math.atan2(o.x - tokoh.grup.position.x, o.z - tokoh.grup.position.z));
+      }
+      saatSampai(`orang${id}`);
+      return;
+    }
+    menuju = null;
+    const d = tokoh.jarakKe(o);
+    const { x, z } = tokoh.grup.position;
+    jalanKe(o.x + ((x - o.x) / d) * 1.5, o.z + ((z - o.z) / d) * 1.5, () => saatSampai(`orang${id}`));
+  }
+
+  // Warga yang gambarnya paling dekat dengan titik ketukan.
+  function orangDi(e) {
+    let hasil = null;
+    let terdekat = 34;
+    for (const o of orang.semua()) {
+      titik.set(o.x, 1, o.z).project(kamera);
+      const d = Math.hypot((titik.x + 1) / 2 * window.innerWidth - e.clientX, (1 - titik.y) / 2 * window.innerHeight - e.clientY);
+      if (titik.z < 1 && d < terdekat) {
+        terdekat = d;
+        hasil = o.id;
+      }
+    }
+    return hasil;
+  }
+
   function kunjungi(id) {
+    if (id.startsWith('orang')) {
+      temui(id.slice(5));
+      return;
+    }
     if (id === 'benda') {
       menuju = null;
       jalanKe(tugas.letak.x, tugas.letak.z, null);
@@ -524,6 +570,11 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const ketukan = tekan && !tekan.geser && e.button === 0 && performance.now() - tekan.t < 600;
     tekan = null;
     if (!ketukan || !kontrol.enabled) return;
+    const siapa = pandangJauh ? null : orangDi(e);
+    if (siapa) {
+      temui(siapa);
+      return;
+    }
     const id = bangunanDi(e);
     if (id) {
       kunjungi(id);
@@ -587,7 +638,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     if (kontrol.enabled) tokoh.arahkan(arahKemudi());
     if (tuas.jari !== null) ikuti = true; // jari lain boleh menggeser, kamera tetap kembali
     const berjalan = tokoh.majukan(dt);
-    if (berjalan) mintaGambar();
+    if (orang.majukan(dt) || berjalan) mintaGambar();
     majukanTugas(dt);
     if (penanda.visible) {
       penanda.scale.setScalar(1 + Math.sin(waktu / 130) * 0.12);
@@ -626,8 +677,20 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     kunjungi,
     // Tanpa nama tempat berarti tamu: mulai di luar gerbang, menghadap desa.
     mulaiDi(id) {
-      const p = desa.pintu[id] ?? { x: 0, z: 22 };
-      tokoh.grup.position.set(p.x, 0, p.z);
+      const p = desa.pintu[id] ?? { x: 0, z: 24 };
+      // Sedikit diacak supaya dua orang yang baru datang tidak berdiri di titik yang sama.
+      const acak = () => (Math.random() - 0.5) * (desa.pintu[id] ? 1.2 : 4);
+      let x = p.x;
+      let z = p.z;
+      for (let i = 0; i < 20; i++) {
+        const cx = p.x + acak();
+        const cz = p.z + acak();
+        if (!tokoh.bebas(cx, cz)) continue;
+        x = cx;
+        z = cz;
+        break;
+      }
+      tokoh.grup.position.set(x, 0, z);
       pasangKamera(rumahKamera());
     },
     aturTugas,
@@ -653,6 +716,15 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       mintaGambar();
     },
     diKampung: () => tokoh.grup.position.z > 38,
+    posisi: () => tokoh.grup.position,
+    aturOrang(daftar, jeda) {
+      orang.atur(daftar, jeda);
+      mintaGambar();
+    },
+    jarakOrang(id) {
+      const o = orang.posisi(id);
+      return o ? tokoh.jarakKe(o) : Infinity;
+    },
     aturRupa(rupa) {
       tokoh.aturRupa(rupa);
       desa.aturAtap(WARNA_ATAP[rupa.atap].kode);

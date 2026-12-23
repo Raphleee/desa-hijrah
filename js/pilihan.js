@@ -50,6 +50,8 @@ export function namaBlok(nomor) {
   return NAMA_BLOK[(nomor - 1) % NAMA_BLOK.length] + (putaran ? ` ${putaran + 1}` : '');
 }
 export const SALAM_TETANGGA = ['Assalamu’alaikum!', 'Rumahmu bagus!', 'Semangat, ya!', 'Semoga harimu menyenangkan!'];
+// Yang bisa diucapkan saat bertemu warga lain. Sengaja pilihan saja, tanpa ketik bebas.
+export const SAPAAN_BERTEMU = ['Assalamu’alaikum!', 'Wa’alaikumussalam!', 'Salam kenal, ya!', 'Ayo jalan bareng!', 'Terima kasih!', 'Sampai jumpa!'];
 export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di desa.js
 
 // Bentuk daratan: pulau desa, pulau perumahan, dan jembatan di antaranya.

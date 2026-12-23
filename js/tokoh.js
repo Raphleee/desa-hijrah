@@ -1,4 +1,4 @@
-// tokoh.js: tokoh yang dikendalikan pengunjung dan cara ia mencari jalan.
+// tokoh.js: bentuk tokoh, tokoh yang dikendalikan pengunjung, dan cara ia mencari jalan.
 // Tokoh sengaja dibuat tanpa wajah.
 
 import * as THREE from 'three';
@@ -168,57 +168,112 @@ export function buatPeta(rintangan) {
 
 const KECEPATAN = 6.5;
 const KULIT = '#d9a06f';
+const bahan = (warna) => new THREE.MeshLambertMaterial({ color: warna, flatShading: true });
 
-export function buatTokoh(rintangan) {
-  const peta = buatPeta(rintangan);
-  const grup = new THREE.Group();
-  const bahan = (warna) => new THREE.MeshLambertMaterial({ color: warna, flatShading: true });
-  const baju = bahan(WARNA_BAJU[0].kode);
-  const kulit = bahan(KULIT);
-  const gelap = bahan('#2c3a42');
-  const kain = bahan('#ffffff');
+// Bentuk dan bahan yang sama untuk semua tokoh cukup dibuat sekali.
+let bersama = null;
+function bagianBersama() {
   const tabung = (a, b, t, sisi = 9) => new THREE.CylinderGeometry(a, b, t, sisi).translate(0, t / 2, 0);
-  const benda = (bentuk, b, x = 0, y = 0, z = 0, induk = grup) => {
-    const m = new THREE.Mesh(bentuk, b);
+  bersama ??= {
+    kulit: bahan(KULIT),
+    gelap: bahan('#2c3a42'),
+    bayangan: new THREE.MeshBasicMaterial({ color: '#16281f', transparent: true, opacity: 0.3, depthWrite: false }),
+    kaki: new THREE.BoxGeometry(0.15, 0.44, 0.19).translate(0, -0.2, 0.01),
+    lengan: new THREE.BoxGeometry(0.13, 0.46, 0.15).translate(0, -0.2, 0),
+    tangan: new THREE.IcosahedronGeometry(0.085),
+    badanPeci: tabung(0.22, 0.31, 0.72),
+    kepalaPeci: new THREE.IcosahedronGeometry(0.26, 1),
+    peci: tabung(0.23, 0.25, 0.19, 12),
+    gamis: tabung(0.22, 0.42, 0.98),
+    kerudungBawah: tabung(0.16, 0.37, 0.4),
+    kerudungAtas: new THREE.IcosahedronGeometry(0.31, 1),
+    wajah: new THREE.IcosahedronGeometry(0.22, 1).scale(1, 1.08, 0.8),
+    lingkaran: new THREE.CircleGeometry(0.48, 16).rotateX(-Math.PI / 2),
+  };
+  return bersama;
+}
+
+// Satu tokoh: tampilan dan ayunan langkahnya. Dipakai pengunjung dan warga lain.
+export function buatBadan() {
+  const b = bagianBersama();
+  const { kulit, gelap } = b;
+  const grup = new THREE.Group();
+  const baju = bahan(WARNA_BAJU[0].kode);
+  const kain = bahan('#ffffff');
+  const benda = (bentuk, warna, x = 0, y = 0, z = 0, induk = grup) => {
+    const m = new THREE.Mesh(bentuk, warna);
     m.position.set(x, y, z);
     induk.add(m);
     return m;
   };
 
   // Kaki dan lengan berporos di pangkalnya supaya bisa berayun.
-  const kaki = [-0.12, 0.12].map((x) => benda(new THREE.BoxGeometry(0.15, 0.44, 0.19).translate(0, -0.2, 0.01), gelap, x, 0.44));
+  const kaki = [-0.12, 0.12].map((x) => benda(b.kaki, gelap, x, 0.44));
   const lengan = [-0.31, 0.31].map((x) => {
-    const l = benda(new THREE.BoxGeometry(0.13, 0.46, 0.15).translate(0, -0.2, 0), baju, x, 1.02);
-    benda(new THREE.IcosahedronGeometry(0.085), kulit, 0, -0.46, 0, l);
+    const l = benda(b.lengan, baju, x, 1.02);
+    benda(b.tangan, kulit, 0, -0.46, 0, l);
     return l;
   });
 
   const peci = new THREE.Group();
-  benda(tabung(0.22, 0.31, 0.72), baju, 0, 0.38, 0, peci);
-  benda(new THREE.IcosahedronGeometry(0.26, 1), kulit, 0, 1.33, 0, peci);
-  benda(tabung(0.23, 0.25, 0.19, 12), gelap, 0, 1.43, 0, peci);
+  benda(b.badanPeci, baju, 0, 0.38, 0, peci);
+  benda(b.kepalaPeci, kulit, 0, 1.33, 0, peci);
+  benda(b.peci, gelap, 0, 1.43, 0, peci);
 
   const kerudung = new THREE.Group();
-  benda(tabung(0.22, 0.42, 0.98), baju, 0, 0.12, 0, kerudung);
-  benda(tabung(0.16, 0.37, 0.4), kain, 0, 0.84, 0, kerudung);
-  benda(new THREE.IcosahedronGeometry(0.31, 1), kain, 0, 1.34, -0.04, kerudung);
-  benda(new THREE.IcosahedronGeometry(0.22, 1).scale(1, 1.08, 0.8), kulit, 0, 1.32, 0.13, kerudung);
+  benda(b.gamis, baju, 0, 0.12, 0, kerudung);
+  benda(b.kerudungBawah, kain, 0, 0.84, 0, kerudung);
+  benda(b.kerudungAtas, kain, 0, 1.34, -0.04, kerudung);
+  benda(b.wajah, kulit, 0, 1.32, 0.13, kerudung);
   grup.add(peci, kerudung);
 
-  const bayangan = benda(
-    new THREE.CircleGeometry(0.48, 16).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#16281f', transparent: true, opacity: 0.3, depthWrite: false }),
-    0, 0.17,
-  );
-  bayangan.renderOrder = 1;
+  benda(b.lingkaran, b.bayangan, 0, 0.17).renderOrder = 1;
   grup.scale.setScalar(1.12);
+
+  let hadap = 0;
+  let langkah = 0;
+  let ayun = 0;
+
+  return {
+    grup,
+    hadapKe(sudut) { hadap = sudut; },
+    lepas() {
+      baju.dispose();
+      kain.dispose();
+    },
+
+    aturRupa({ jenis, baju: nomor }) {
+      peci.visible = jenis === 'peci';
+      kerudung.visible = !peci.visible;
+      baju.color.set(WARNA_BAJU[nomor].kode);
+      // Kerudung memakai warna baju yang lebih muda.
+      kain.color.set(WARNA_BAJU[nomor].kode).lerp(new THREE.Color('#ffffff'), 0.55);
+    },
+
+    // Memutar badan dan mengayunkan langkah. Mengembalikan true selama masih terlihat bergerak.
+    gerakkan(dt, bergerak) {
+      const selisih = Math.atan2(Math.sin(hadap - grup.rotation.y), Math.cos(hadap - grup.rotation.y));
+      grup.rotation.y += selisih * Math.min(1, dt * 12);
+      ayun += ((bergerak ? 1 : 0) - ayun) * Math.min(1, dt * 10);
+      langkah += dt * 11;
+      const s = Math.sin(langkah) * 0.75 * ayun;
+      kaki[0].rotation.x = s;
+      kaki[1].rotation.x = -s;
+      lengan[0].rotation.x = -s * 0.8;
+      lengan[1].rotation.x = s * 0.8;
+      grup.position.y = Math.abs(Math.cos(langkah)) * 0.06 * ayun;
+      return bergerak || ayun > 0.02 || Math.abs(selisih) > 0.02;
+    },
+  };
+}
+
+export function buatTokoh(rintangan) {
+  const peta = buatPeta(rintangan);
+  const { grup, hadapKe, aturRupa, gerakkan } = buatBadan();
 
   let jalur = [];
   let saatTiba = null;
   let arahTombol = null;
-  let hadap = 0;
-  let langkah = 0;
-  let ayun = 0;
 
   function berhenti() {
     jalur = [];
@@ -228,7 +283,7 @@ export function buatTokoh(rintangan) {
 
   function maju(dx, dz) {
     const p = grup.position;
-    hadap = Math.atan2(dx, dz);
+    hadapKe(Math.atan2(dx, dz));
     // Kalau terhalang, coba menyusuri sisi rintangan.
     if (peta.bebas(p.x + dx, p.z + dz)) {
       p.x += dx;
@@ -240,6 +295,9 @@ export function buatTokoh(rintangan) {
   return {
     grup,
     berhenti,
+    bebas: peta.bebas,
+    hadapKe,
+    aturRupa,
 
     jarakKe: (t) => Math.hypot(grup.position.x - t.x, grup.position.z - t.z),
 
@@ -260,16 +318,6 @@ export function buatTokoh(rintangan) {
       arahTombol = arah;
     },
 
-    hadapKe(sudut) { hadap = sudut; },
-
-    aturRupa({ jenis, baju: nomor }) {
-      peci.visible = jenis === 'peci';
-      kerudung.visible = !peci.visible;
-      baju.color.set(WARNA_BAJU[nomor].kode);
-      // Kerudung memakai warna baju yang lebih muda.
-      kain.color.set(WARNA_BAJU[nomor].kode).lerp(new THREE.Color('#ffffff'), 0.55);
-    },
-
     // Dipanggil tiap bingkai. Mengembalikan true selama tokoh masih bergerak.
     majukan(dt) {
       let sisa = KECEPATAN * dt;
@@ -283,7 +331,7 @@ export function buatTokoh(rintangan) {
           const dx = jalur[0].x - p.x;
           const dz = jalur[0].z - p.z;
           const d = Math.hypot(dx, dz);
-          if (d > 0.01) hadap = Math.atan2(dx, dz);
+          if (d > 0.01) hadapKe(Math.atan2(dx, dz));
           if (d <= sisa) {
             p.x = jalur[0].x;
             p.z = jalur[0].z;
@@ -297,23 +345,13 @@ export function buatTokoh(rintangan) {
         }
       }
 
-      const selisih = Math.atan2(Math.sin(hadap - grup.rotation.y), Math.cos(hadap - grup.rotation.y));
-      grup.rotation.y += selisih * Math.min(1, dt * 12);
-      ayun += ((bergerak ? 1 : 0) - ayun) * Math.min(1, dt * 10);
-      langkah += dt * 11;
-      const s = Math.sin(langkah) * 0.75 * ayun;
-      kaki[0].rotation.x = s;
-      kaki[1].rotation.x = -s;
-      lengan[0].rotation.x = -s * 0.8;
-      lengan[1].rotation.x = s * 0.8;
-      grup.position.y = Math.abs(Math.cos(langkah)) * 0.06 * ayun;
-
+      const masihTerlihat = gerakkan(dt, bergerak);
       if (bergerak && !jalur.length && saatTiba) {
         const tiba = saatTiba;
         saatTiba = null;
         tiba();
       }
-      return bergerak || ayun > 0.02 || Math.abs(selisih) > 0.02;
+      return masihTerlihat;
     },
   };
 }

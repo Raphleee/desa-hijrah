@@ -73,6 +73,14 @@ Aturan penulisan:
 - Nama rumah diketik sendiri dan langsung tampil. `server/saringan.mjs` menolak kata kasar, link, dan nomor telepon, tetapi tidak sempurna.
 - Untuk mengganti nama yang tidak pantas atau menghapus rumah, klik dua kali `server/kelola-warga.cmd`.
 
+## Bertemu warga lain
+
+- Warga yang sedang online terlihat berjalan dengan nama rumah di atas kepalanya. Ketuk orangnya, atau tekan "Temui" di menu Kegiatan.
+- Tamu bisa melihat, tetapi tidak terlihat dan tidak bisa menyapa. Warga juga bisa memilih "Tidak terlihat" di popup rumahnya.
+- Sapaannya pilihan saja (`SAPAAN_BERTEMU` di `js/pilihan.js`), tanpa ketik bebas.
+- Di desa semua warga bisa bertemu. Di perumahan, hanya yang sedang melihat blok yang sama.
+- Posisi hanya ada di memori server dan hilang sekitar 9 detik setelah warga pergi. Paling banyak 15 warga terdekat yang digambar.
+
 ## Perumahan Warga (server di laptop)
 
 Rumah warga disimpan di laptop admin. Perlu Node.js 24 ke atas, tanpa paket tambahan.
@@ -115,6 +123,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
 | `js/progres.js` | Simpan, baca, dan reset progres |
 | `js/tetangga.js` | Penghubung ke server Perumahan Warga |
+| `js/bertemu.js` | Berkabar siapa yang sedang online |
+| `js/orang.js` | Tokoh warga lain di desa 3D |
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
 | `server/kelola-warga.mjs` | Alat admin: ganti nama atau hapus rumah |

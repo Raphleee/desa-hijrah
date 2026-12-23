@@ -205,6 +205,8 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
   box-shadow: 0 2px 6px rgb(12 32 44 / 30%);
 }
 
+.label-orang { z-index: 2; }
+.label-orang span { background: var(--toska); color: #fff; font-weight: 700; }
 .label-tugas { z-index: 1; }
 .label-tugas span { background: var(--lentera); font-weight: 700; }
 
