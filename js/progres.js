@@ -13,6 +13,7 @@ const kosong = () => ({
   cahaya: 0, // lentera yang menyala, dari sapaan harian
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
+  hadiah: 0, // nomor hadiah admin terakhir yang sudah diterima
   koin: 0, // seluruh koin yang pernah didapat dari kegiatan. Sisa koinnya dihitung server.
   punya: [], // id barang yang sudah dibeli
   ragam: [], // id barang yang sedang dipakai rumah
@@ -51,6 +52,7 @@ export function rapikan(m) {
   hasil.cahaya = bilangan(m.cahaya ?? m.total); // "total" dari versi pertama
   hasil.sapaan = tanggal(m.sapaan);
   hasil.bahan = bilangan(m.bahan);
+  hasil.hadiah = bilangan(m.hadiah);
   hasil.koin = bilangan(m.koin);
   if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
   hasil.ragam = rapikanRagam(m.ragam).filter((id) => hasil.punya.includes(id));
@@ -122,6 +124,7 @@ export function buatProgres() {
     get cahaya() { return data.cahaya; },
     get bahan() { return data.bahan; },
     get koinTotal() { return data.koin; },
+    get hadiah() { return data.hadiah; },
     get sulit() { return jawabanHariIni('sulit'); },
     get gua() { return jawabanHariIni('gua'); },
     get punya() { return data.punya; },
@@ -213,6 +216,16 @@ export function buatProgres() {
       return true;
     },
 
+    // Hadiah dari admin. Nomornya diingat supaya bahannya tidak masuk dua kali. Koin dan barangnya dihitung server.
+    terimaHadiah(daftar) {
+      const baru = daftar.filter((h) => h.id > data.hadiah);
+      if (!baru.length) return baru;
+      for (const h of baru) data.bahan += Number.isSafeInteger(h.bahan) && h.bahan > 0 ? h.bahan : 0;
+      data.hadiah = Math.max(...baru.map((h) => h.id));
+      simpan();
+      return baru;
+    },
+
     // Koin dari menyapa warga yang sedang online, sekali sehari.
     hadiahSapa() {
       if (hariIni(data.sapa)) return false;
@@ -273,7 +286,7 @@ export function buatProgres() {
     },
 
     reset() {
-      data = kosong();
+      data = { ...kosong(), hadiah: data.hadiah };
       simpan();
     },
   };

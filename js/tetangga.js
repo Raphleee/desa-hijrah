@@ -136,6 +136,8 @@ export function buatTetangga(alamat) {
 
     ruang: (blok, petak) => lihat(`ruang?k=${blok}&p=${petak}`),
     saran: (isi) => minta('POST', 'saran', { isi }),
+    admin: (aksi, isi) => (aksi ? minta('POST', 'admin', { aksi, ...isi }) : minta('GET', 'admin')),
+    terimaHadiah: (sampai) => minta('POST', 'hadiah', { sampai }),
 
     async muat(kampung) {
       const nomor = ++urutan;

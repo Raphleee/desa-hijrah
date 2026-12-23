@@ -7,7 +7,7 @@ const KUNCI = 'desa-hijrah-sembunyi-v1';
 const JEDA_RAMAI = 1500; // milidetik antar kabar saat ada warga lain
 const JEDA_SEPI = 3000;
 
-export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDisapa, saatDatang, saatTersambung, saatProyek }) {
+export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDisapa, saatDatang, saatTersambung, saatProyek, saatHadiah }) {
   let daftar = [];
   let online = 0;
   let jalan = false;
@@ -65,6 +65,7 @@ export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDi
       pasang(hasil.warga, hasil.online);
       if (tetangga.ingatProyek(hasil.proyek)) saatProyek();
       if (tetangga.status === 'istirahat') saatTersambung();
+      if (hasil.hadiah) saatHadiah(hasil.hadiah);
     } catch {
       if (nomor !== putaran) return;
       gagal += 1;

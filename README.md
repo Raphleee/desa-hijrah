@@ -103,6 +103,18 @@ Aturan penulisan:
 - Nama rumah diketik sendiri dan langsung tampil. `server/saringan.mjs` menolak kata kasar, link, dan nomor telepon, tetapi tidak sempurna.
 - Untuk mengganti nama yang tidak pantas atau menghapus rumah, klik dua kali `server/kelola-warga.cmd`.
 
+## Menu Admin
+
+Dibuka dari popup rumahmu atau Balai Warga, juga dari HP. Hanya rumah yang ditandai admin yang melihatnya, dan server memeriksa setiap perintahnya.
+
+- Memberi koin (sampai 5000), bahan bangunan (sampai 60), atau barang gudang (sampai 99) ke rumahmu sendiri, satu warga, atau semua warga. Koin dan barang juga bisa ditarik kembali. Warga selalu diberi tahu. Warga yang sedang online menerimanya dalam beberapa detik, yang lain saat membuka desa.
+- Mengganti nama rumah yang tidak pantas, menghapus rumah, menulis pengumuman di Papan Kabar, membaca Kotak Saran, dan melihat ringkasan desa.
+- Setiap perintah dicatat di bagian "Catatan perintah admin" selama setahun.
+
+Menunjuk atau mencabut admin hanya bisa dari laptop: klik dua kali `server/kelola-warga.cmd`, lalu ketik `admin` dan nomor rumahnya, misalnya `admin 5`. Hak admin menempel di rumah, jadi ikut pindah kalau rumahnya dipulihkan dengan kode pemulihan. Jangan bagikan kode pemulihan rumah admin.
+
+Batas sekali kirim ada di `js/usaha.js`. Koin yang terlalu banyak membuat Pasar tidak menarik lagi, jadi beri secukupnya.
+
 ## Bertemu warga lain
 
 - Warga yang sedang online terlihat berjalan dengan nama rumah di atas kepalanya. Ketuk orangnya, atau tekan "Temui" di menu Kegiatan.
@@ -166,6 +178,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/alam.js` | Langit, laut, bukit, pulau kecil, dan perahu |
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
-| `server/kelola-warga.mjs` | Alat admin: ringkasan, Kotak Saran, ganti nama, atau hapus rumah |
+| `js/ui-admin.js` | Menu Admin |
+| `server/admin.mjs` | Pemeriksa dan pelaksana perintah admin |
+| `server/kelola-warga.mjs` | Alat admin di laptop: menunjuk admin, ringkasan, Kotak Saran, ganti nama, atau hapus rumah |
 
 Progres disimpan di perangkat pengunjung. Hanya warga terdaftar yang mengirim nama dan bentuk rumahnya ke server, ditambah bahan dan kebun kalau membuat kode pemulihan. Tidak ada login, pelacakan, iklan, atau suara otomatis.

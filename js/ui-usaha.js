@@ -223,6 +223,12 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     } catch { /* server istirahat: dicoba lagi saat ada perubahan berikutnya */ }
   }
 
+  // Dipakai saat koin atau gudang berubah dari luar, misalnya karena hadiah admin.
+  function ambilUlang() {
+    tersetor = '';
+    return sinkron();
+  }
+
   // Lapak dan lomba disegarkan saat tempatnya dibuka.
   async function segarkanLapak() {
     if (tetangga.status !== 'buka') return;
@@ -608,6 +614,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     panduan,
     antarPesanan,
     simpanTata,
+    ambilUlang,
     get tata() { return u?.tata ?? []; },
     get siap() { return siap(); },
     ringkas() {

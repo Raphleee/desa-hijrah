@@ -387,7 +387,7 @@ section > .tanya + button { margin-top: 14px; }
 .formulir-nama { display: grid; gap: 10px; }
 .formulir-nama label { font-weight: 700; }
 .formulir-nama p { margin: 0; }
-:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak, #isi-saran) {
+.formulir-nama :is(input, select, textarea) {
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
@@ -399,7 +399,7 @@ section > .tanya + button { margin-top: 14px; }
   font-size: 1.05rem; /* di bawah 16 px, iPhone memperbesar layar sendiri */
 }
 #kode-pulih { letter-spacing: 0.08em; text-transform: uppercase; }
-:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak, #isi-saran):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
+.formulir-nama :is(input, select, textarea):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
 .kotak .tombol-teks + .tombol-teks { display: block; }
 
 .soal { padding: 16px; border-radius: 16px; background: #fdeec4; outline: none; }

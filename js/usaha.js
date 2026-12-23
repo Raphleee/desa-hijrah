@@ -60,6 +60,12 @@ export function hasilKerja(tempat, { profesi, pas, perkakas }) {
   return (cocok ? 2 : 1) + (pas ? 1 : 0) + (perkakas ? 1 : 0);
 }
 
+/* ---------- Hadiah dari admin, untuk sekali kirim ---------- */
+
+export const MAKS_KOIN_HADIAH = 5000;
+export const MAKS_BAHAN_HADIAH = 60;
+export const MAKS_PENGUMUMAN = 5;
+
 /* ---------- Lapak warga ---------- */
 
 export const MAKS_LAPAK = 5; // titipan per rumah

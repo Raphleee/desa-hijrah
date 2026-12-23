@@ -3,6 +3,7 @@
 import { buatPertemuan } from './bertemu.js';
 import { nomorHari, tanggalLokal } from './progres.js';
 import { GERAK, bacaTata, tulisTata } from './usaha.js';
+import { KOTAK_ADMIN, buatUiAdmin, tulisHadiah } from './ui-admin.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
 import {
   CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAMBAHAN,
@@ -193,7 +194,7 @@ const SALAM_TAMU = [
 const HADIAH = `Kamu mendapat 1 bahan dan ${KOIN_KEGIATAN} koin.`;
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
 const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
-const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK];
+const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK, ...KOTAK_ADMIN];
 const KUNCI_SEPEDA = 'desa-hijrah-sepeda-v1';
 const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
@@ -232,6 +233,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   let rak = 'baru'; // rak video yang sedang dipilih
   let tetanggaDipilih = 0; // nomor kavling yang sedang dikunjungi
   let orangDipilih = null; // { id, nama } warga yang sedang ditemui
+  let hadiahBaru = []; // hadiah admin yang baru sampai
   let sibuk = false; // menunggu jawaban server
   let jedaToast;
 
@@ -342,6 +344,33 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     },
   });
 
+  const admin = buatUiAdmin({
+    el, tetangga,
+    ui: {
+      modeDaftar: () => modeDaftar,
+      kabari,
+      denganServer: (...isi) => denganServer(...isi),
+      buka: (id) => buka(id),
+      gambar: (id) => { if (modeDaftar || panelAktif === 'admin') gambar(id); },
+      segarkan: () => { setTimeout(() => muatKampung(blokTerlihat())); }, // nama, rumah, dan pengumuman mungkin berubah
+    },
+  });
+
+  // Hadiah yang sampai: bahannya masuk ke HP ini, koin dan barangnya sudah ada di gudang server.
+  async function terimaHadiah() {
+    const daftar = tetangga.aku?.hadiah ?? [];
+    if (!daftar.length) return;
+    const baru = progres.terimaHadiah(daftar);
+    if (baru.length) {
+      hadiahBaru = baru;
+      sinkronDunia();
+      usaha.ambilUlang();
+      if (modeDaftar || popup.open || ruang) kabari(baru.map((h) => `${h.koin < 0 || h.jumlah < 0 ? 'Admin desa menarik' : 'Hadiah dari admin desa:'} ${tulisHadiah(h)}.${h.pesan ? ` “${h.pesan}”` : ''}`).join(' '));
+      else buka('hadiah');
+    }
+    await tetangga.terimaHadiah(Math.max(...daftar.map((h) => h.id))).catch(() => {}); // kalau gagal, dikabarkan lagi nanti
+  }
+
   /* ---------- Di dalam rumah ---------- */
 
   const bilahRuang = document.getElementById('bilah-ruang');
@@ -445,7 +474,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   function tampilkanKampung() {
     sinkronWarga();
-    const terlihat = ['kampung', 'tetangga', 'balai', 'proyek', ...PANEL_USAHA].includes(panelAktif);
+    const terlihat = ['kampung', 'tetangga', 'balai', 'proyek', 'admin', ...PANEL_USAHA].includes(panelAktif);
     if (terlihat || modeDaftar) gambar();
   }
 
@@ -461,6 +490,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     if (tadiTamu && warga()) menjadiWarga();
     else usaha.sinkron();
     tampilkanKampung();
+    terimaHadiah();
     kabarkanRumah(); // rumah mungkin bertambah saat server sedang istirahat
   }
 
@@ -494,6 +524,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     saatDisapa: (nama, teks) => kabari(`${nama}: “${teks}” Ketuk orangnya untuk membalas.`),
     saatDatang: (nama, sudahAda) => { if (!popup.open) kabari(`${sebutNama(nama)} ${sudahAda ? 'sedang ada di' : 'datang ke'} desa.`); },
     saatTersambung: () => muatKampung(),
+    saatHadiah: (nomor) => { if (nomor > progres.hadiah && !sibuk) muatKampung(blokTerlihat()); },
     saatProyek: () => {
       dunia.aturProyek(tetangga.proyek);
       if (!modeDaftar && ['proyek', 'papan'].includes(panelAktif)) gambar();
@@ -1100,6 +1131,20 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       ],
     },
 
+    hadiah: {
+      judul: () => (hadiahBaru.some((h) => h.koin < 0 || h.jumlah < 0) ? 'Kabar dari admin' : 'Kamu mendapat hadiah!'),
+      tempat: 'tokoh',
+      hanya3D: true,
+      isi: () => [
+        el('ul', {}, hadiahBaru.map((h) => el('li', { kelas: 'kegiatan' }, el('div', {},
+          el('strong', {}, `${h.koin < 0 || h.jumlah < 0 ? 'Ditarik: ' : ''}${tulisHadiah(h)}`), h.pesan && el('small', {}, `“${h.pesan}”`))))),
+        el('p', { kelas: 'keterangan' }, 'Dari admin desa. Isinya sudah masuk ke rumah dan gudangmu.'),
+        el('button', { type: 'button', kelas: 'utama lebar', id: 'tutup-hadiah', klik: () => popup.close() }, 'Baik'),
+      ],
+    },
+
+    admin: admin.panel,
+
     // Hanya muncul sekali, sebelum berjalan pertama kali.
     tokoh: {
       judul: 'Siapa yang berjalan?',
@@ -1161,6 +1206,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             el('p', { kelas: 'tanya' }, w.nama),
             el('p', {}, alamatRumah(w.kampung, w.petak)),
             (!tetangga.kode || kodeTampil) && bagianKode(),
+            admin.tombol(),
             !modeDaftar && el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Pulang ke rumahku'),
             !modeDaftar && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('kegiatan') }, 'Lihat kegiatan hari ini'),
             kotakSaran(),
@@ -1309,6 +1355,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             el('h3', {}, k.sekarang ? 'Sedang jam kumpul!' : 'Jam kumpul desa'),
             el('p', { kelas: 'tanya' }, k.jadwal),
             k.teks && el('p', {}, k.teks)),
+          tetangga.data?.pengumuman?.length > 0 && el('section', { kelas: 'tukang', id: 'pengumuman' },
+            el('h3', {}, 'Pengumuman'),
+            tetangga.data.pengumuman.map((p) => el('p', {}, p.teks, el('small', { kelas: 'baris-kedua' }, tanggalIndonesia(p.tanggal))))),
           tampil.map((d) => el('section', {},
             el('h3', {}, d.judul),
             el('p', {}, d.teks),
@@ -1402,6 +1451,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         kemajuanRumah(),
         progres.rincian('rumah') && !progres.bangun && tombolBangun('rumah'),
         !modeDaftar && !ruang && el('button', { type: 'button', kelas: 'pilih', id: 'masuk-rumah', klik: masukRumahku }, 'Masuk dan tata isi rumah'),
+        admin.tombol(),
         salamHariIni(),
         el('ol', { kelas: 'perjalanan' }, TAHAP_RUMAH.map(({ bahan, nama }, i) => el('li', { kelas: progres.rumah >= i ? 'tercapai' : '' },
           el('strong', {}, nama),
@@ -1522,12 +1572,13 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   function gambar(idFokus) {
     // Rumahnya bisa sudah terhapus di server selagi popupnya terbuka.
     if (panel[panelAktif]?.khususWarga && !warga()) panelAktif = 'balai';
+    if (panel[panelAktif]?.khususAdmin && !tetangga.aku?.admin && tetangga.status === 'buka') panelAktif = 'balai';
     // Kotak nama yang sedang diketik tidak boleh kehilangan fokus saat popup digambar ulang.
     const fokus = document.activeElement;
     if (!idFokus && fokus?.id && (isiPopup.contains(fokus) || daftar.contains(fokus))) idFokus = fokus.id;
     if (modeDaftar) {
       const gulir = daftar.scrollTop;
-      daftar.replaceChildren(...Object.entries(panel).filter(([, p]) => !p.hanya3D && (!p.khususWarga || warga())).map(([id, p]) => el('section', { kelas: 'kartu', 'aria-labelledby': `judul-${id}` },
+      daftar.replaceChildren(...Object.entries(panel).filter(([, p]) => !p.hanya3D && (!p.khususWarga || warga()) && (!p.khususAdmin || tetangga.aku?.admin)).map(([id, p]) => el('section', { kelas: 'kartu', 'aria-labelledby': `judul-${id}` },
         el('h2', { id: `judul-${id}` }, judulPanel(p)), p.isi())));
       daftar.scrollTop = gulir;
     } else if (panelAktif) {
@@ -1559,6 +1610,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     isiPopup.scrollTop = 0;
     document.body.classList.add('popup-terbuka');
     if (!popup.open) popup.showModal();
+    isiPopup.scrollTop = 0; // popup yang tertutup menyimpan posisi gulir lamanya
     dunia.hentikanTur();
     dunia.dekati(tempat, langsung);
   }
