@@ -14,6 +14,65 @@ export const TAMBAHAN = [
   { id: 'buah', nama: 'Kebun buah', bahan: 12, syarat: 2 },
 ];
 
+/* ---------- Koin dan Pasar ---------- */
+
+// Koin hanya didapat dari bermain, tidak bisa dibeli dan tidak bisa dikirim ke orang lain.
+export const KOIN_KEGIATAN = 5; // untuk tiap kegiatan harian yang selesai
+export const KOIN_SAPA = 2; // sekali sehari, setelah menyapa warga yang sedang online
+
+// Barang di Pasar. Dinding dan bentuk atap dipakai satu per satu, hiasan boleh semuanya.
+// "syarat" adalah nomor tahap rumah yang harus sudah jadi.
+export const PASAR = [
+  { id: 'cat-biru', jenis: 'dinding', nama: 'Cat biru langit', harga: 30, syarat: 2, warna: '#a9cfe0' },
+  { id: 'cat-hijau', jenis: 'dinding', nama: 'Cat hijau daun', harga: 30, syarat: 2, warna: '#b5d6a0' },
+  { id: 'cat-persik', jenis: 'dinding', nama: 'Cat persik', harga: 30, syarat: 2, warna: '#f3bfa0' },
+  { id: 'batu', jenis: 'dinding', nama: 'Batu alam', harga: 60, syarat: 2, warna: '#c3bcaa' },
+  { id: 'pelana', jenis: 'bentuk', nama: 'Atap pelana', harga: 45, syarat: 1 },
+  { id: 'joglo', jenis: 'bentuk', nama: 'Atap joglo', harga: 80, syarat: 1 },
+  { id: 'lampu', jenis: 'hiasan', nama: 'Lampu halaman', harga: 25, syarat: 0 },
+  { id: 'sumur', jenis: 'hiasan', nama: 'Sumur', harga: 40, syarat: 0 },
+  { id: 'ayam', jenis: 'hiasan', nama: 'Kandang ayam', harga: 50, syarat: 0 },
+  { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0 },
+];
+export const JENIS_BARANG = [
+  { id: 'dinding', nama: 'Dinding', asli: 'Krem bawaan' },
+  { id: 'bentuk', nama: 'Bentuk atap', asli: 'Limas bawaan' },
+  { id: 'hiasan', nama: 'Hiasan halaman', asli: null },
+];
+
+// Barang yang sedang dipakai rumah: yang tidak dikenal dibuang, dinding dan atap paling banyak satu.
+export function rapikanRagam(daftar) {
+  if (!Array.isArray(daftar)) return [];
+  const dipakai = new Set();
+  return PASAR.filter((b) => {
+    if (!daftar.includes(b.id) || dipakai.has(b.jenis)) return false;
+    if (b.jenis !== 'hiasan') dipakai.add(b.jenis);
+    return true;
+  }).map((b) => b.id);
+}
+
+/* ---------- Proyek bersama ---------- */
+
+// Dikerjakan berurutan oleh semua warga. "butuh" adalah jumlah balok.
+// Satu warga memasang paling banyak satu balok sehari, setelah menjawab misi cerita dengan benar.
+// Proyek baru ditambahkan di bawah. Angka proyek yang sudah berjalan jangan diubah.
+export const PROYEK = [
+  { id: 'jembatan', nama: 'Jembatan Taman', butuh: 15, selesai: 'Sekarang semua orang bisa menyeberang ke Pulau Taman.' },
+  { id: 'taman', nama: 'Taman Bunga', butuh: 30, selesai: 'Pulau Taman sudah penuh bunga.' },
+  { id: 'mancur', nama: 'Air Mancur', butuh: 45, selesai: 'Air mancurnya sudah mengalir.' },
+];
+export const TOTAL_PROYEK = PROYEK.reduce((n, p) => n + p.butuh, 0);
+
+// Membagi jumlah balok ke tiap proyek, berurutan.
+export function kemajuanProyek(jumlah) {
+  let sisa = jumlah;
+  return PROYEK.map((p) => {
+    const ada = Math.min(p.butuh, Math.max(0, sisa));
+    sisa -= p.butuh;
+    return { ...p, ada, jadi: ada === p.butuh };
+  });
+}
+
 // Urutannya sama dengan RUMAH_WARGA di desa.js.
 export const WARGA = ['Pak Budi', 'Bu Ratna', 'Kakek Darma', 'Nenek Siti', 'Paman Joko', 'Bibi Wati'];
 
@@ -54,13 +113,17 @@ export const SALAM_TETANGGA = ['Assalamu’alaikum!', 'Rumahmu bagus!', 'Semanga
 export const SAPAAN_BERTEMU = ['Assalamu’alaikum!', 'Wa’alaikumussalam!', 'Salam kenal, ya!', 'Ayo jalan bareng!', 'Terima kasih!', 'Sampai jumpa!'];
 export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di desa.js
 
-// Bentuk daratan: pulau desa, pulau perumahan, dan jembatan di antaranya.
+// Bentuk daratan: pulau desa, pulau perumahan, Pulau Taman, dan jembatan di antaranya.
 export const JARI_DESA = 34;
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
+export const TAMAN = { x: 51, z: 2, jari: 10 };
+export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 1.6;
 export function diDarat(x, z, tepi = 0) {
   return Math.hypot(x, z) < JARI_DESA - tepi
     || Math.hypot(x - KAMPUNG.x, z - KAMPUNG.z) < KAMPUNG.jari - tepi
-    || (Math.abs(x) < 1.5 - tepi * 0.4 && z > 30 && z < 43);
+    || (Math.abs(x) < 1.5 - tepi * 0.4 && z > 30 && z < 43)
+    || Math.hypot(x - TAMAN.x, z - TAMAN.z) < TAMAN.jari - tepi
+    || (Math.abs(z - TAMAN.z) < 1.5 - tepi * 0.4 && x > 30 && x < 43);
 }
 
 export const JENIS_TOKOH = [

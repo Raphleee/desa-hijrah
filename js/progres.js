@@ -1,7 +1,9 @@
 // progres.js: menyimpan, membaca, dan mereset progres di HP pengunjung.
 // Aturan utamanya: yang sudah didapat atau dibangun tidak pernah berkurang sendiri.
 
-import { JENIS_TOKOH, RUPA_AWAL, TAHAP_RUMAH, TAMBAHAN, WARNA_ATAP, WARNA_BAJU } from './pilihan.js';
+import {
+  JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAMBAHAN, WARNA_ATAP, WARNA_BAJU, rapikanRagam,
+} from './pilihan.js';
 
 const KUNCI = 'desa-hijrah-progres-v1';
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
@@ -10,6 +12,10 @@ const kosong = () => ({
   cahaya: 0, // lentera yang menyala, dari sapaan harian
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
+  koin: 0, // untuk belanja di Pasar
+  punya: [], // id barang yang sudah dibeli
+  ragam: [], // id barang yang sedang dipakai rumah
+  sapa: null, // tanggal terakhir mendapat koin dari menyapa
   soal: null, // { tanggal, id, pilihan, benar }
   kebun: { fase: 0, tanggal: null, panen: 0 }, // fase 0 kosong, 1 ditanam, 2 disiram
   bantu: null, // { tanggal, langkah }: 1 mencari, 2 mengantar, 3 selesai
@@ -42,6 +48,10 @@ export function rapikan(m) {
   hasil.cahaya = bilangan(m.cahaya ?? m.total); // "total" dari versi pertama
   hasil.sapaan = tanggal(m.sapaan);
   hasil.bahan = bilangan(m.bahan);
+  hasil.koin = bilangan(m.koin);
+  if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
+  hasil.ragam = rapikanRagam(m.ragam).filter((id) => hasil.punya.includes(id));
+  hasil.sapa = tanggal(m.sapa);
   if (tanggal(m.soal?.tanggal)) {
     hasil.soal = { tanggal: m.soal.tanggal, id: idSah(m.soal.id) ? m.soal.id : null, pilihan: bilangan(m.soal.pilihan), benar: m.soal.benar === true };
   }
@@ -92,6 +102,11 @@ export function buatProgres() {
   const soalHariIni = () => (hariIni(data.soal?.tanggal) ? data.soal : null);
   const langkahBantu = () => (hariIni(data.bantu?.tanggal) ? data.bantu.langkah : 0);
 
+  function beriHadiah() {
+    data.bahan += 1;
+    data.koin += KOIN_KEGIATAN;
+  }
+
   // Nama dan harga bangunan. null kalau rumah sudah di tahap terakhir.
   function rincian(id) {
     if (id !== 'rumah') return TAMBAHAN.find((t) => t.id === id);
@@ -101,6 +116,9 @@ export function buatProgres() {
   return {
     get cahaya() { return data.cahaya; },
     get bahan() { return data.bahan; },
+    get koin() { return data.koin; },
+    get punya() { return data.punya; },
+    get ragam() { return data.ragam; },
     get rumah() { return data.rumah; },
     get tambahan() { return data.tambahan; },
     get bangun() { return data.bangun?.id ?? null; },
@@ -154,7 +172,7 @@ export function buatProgres() {
     jawabSoal(id, pilihan, benar) {
       if (soalHariIni()) return false;
       data.soal = { tanggal: tanggalLokal(), id, pilihan, benar };
-      if (benar) data.bahan += 1;
+      if (benar) beriHadiah();
       simpan();
       return true;
     },
@@ -165,7 +183,7 @@ export function buatProgres() {
       if (k.fase === 2) k.panen += 1;
       k.fase = (k.fase + 1) % 3;
       k.tanggal = tanggalLokal();
-      data.bahan += 1;
+      beriHadiah();
       simpan();
       return true;
     },
@@ -173,9 +191,41 @@ export function buatProgres() {
     majuBantu(langkah) {
       if (langkah <= langkahBantu()) return false;
       data.bantu = { tanggal: tanggalLokal(), langkah };
-      if (langkah === 3) data.bahan += 1;
+      if (langkah === 3) beriHadiah();
       simpan();
       return true;
+    },
+
+    // Koin dari menyapa warga yang sedang online, sekali sehari.
+    hadiahSapa() {
+      if (hariIni(data.sapa)) return false;
+      data.sapa = tanggalLokal();
+      data.koin += KOIN_SAPA;
+      simpan();
+      return true;
+    },
+
+    beli(id) {
+      const b = PASAR.find((d) => d.id === id);
+      if (!b || data.punya.includes(id) || data.koin < b.harga || data.rumah < b.syarat) return false;
+      data.koin -= b.harga;
+      data.punya.push(id);
+      this.pakai(id);
+      return true;
+    },
+
+    // Memasang barang yang sudah dibeli. Dinding atau atap yang lama otomatis disimpan.
+    pakai(id) {
+      const b = PASAR.find((d) => d.id === id);
+      if (!b || !data.punya.includes(id)) return;
+      const lain = data.ragam.filter((i) => b.jenis === 'hiasan' || PASAR.find((d) => d.id === i).jenis !== b.jenis);
+      data.ragam = rapikanRagam([...lain, id]);
+      simpan();
+    },
+
+    simpanBarang(id) {
+      data.ragam = data.ragam.filter((i) => i !== id);
+      simpan();
     },
 
     mulaiBangun(id) {

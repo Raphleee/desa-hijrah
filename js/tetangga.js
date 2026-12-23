@@ -6,6 +6,7 @@ import { JUMLAH_PETAK } from './pilihan.js';
 const KUNCI = 'desa-hijrah-tetangga-v1';
 const KUNCI_WARGA = 'desa-hijrah-warga-v1';
 const KUNCI_KODE = 'desa-hijrah-kode-v1';
+const KUNCI_PROYEK = 'desa-hijrah-proyek-v1';
 
 export function buatTetangga(alamat) {
   let kunci = null; // tanda pemilik rumah, hanya ada di perangkat ini
@@ -18,8 +19,11 @@ export function buatTetangga(alamat) {
   let terkirim = '';
   let urutan = 0;
   let sebab = ''; // alasan singkat saat kampung tidak bisa dibuka
+  let proyek = 0; // jumlah balok proyek bersama, diingat supaya jembatannya tetap ada saat server istirahat
 
   try {
+    const n = Number(localStorage.getItem(KUNCI_PROYEK));
+    if (Number.isSafeInteger(n) && n > 0) proyek = n;
     kunci = localStorage.getItem(KUNCI);
     if (kunci) kode = localStorage.getItem(KUNCI_KODE);
     const w = kunci && JSON.parse(localStorage.getItem(KUNCI_WARGA));
@@ -32,6 +36,16 @@ export function buatTetangga(alamat) {
       if (warga) localStorage.setItem(KUNCI_WARGA, JSON.stringify(warga));
       else localStorage.removeItem(KUNCI_WARGA);
     } catch { /* berlaku sampai halaman ditutup */ }
+  }
+
+  // Mengembalikan true kalau jumlahnya berubah.
+  function ingatProyek(jumlah) {
+    if (!Number.isSafeInteger(jumlah) || jumlah < 0 || jumlah === proyek) return false;
+    proyek = jumlah;
+    try {
+      localStorage.setItem(KUNCI_PROYEK, String(jumlah));
+    } catch { /* berlaku sampai halaman ditutup */ }
+    return true;
   }
 
   function ingatKode(baru) {
@@ -104,6 +118,17 @@ export function buatTetangga(alamat) {
     get aku() { return data?.aku ?? null; },
     get warga() { return warga; }, // null berarti tamu
     get kode() { return kode; },
+    get proyek() { return proyek; },
+    ingatProyek,
+
+    // Memasang satu balok di proyek bersama. Server membatasi satu kali sehari.
+    async sumbang() {
+      const hasil = await minta('POST', 'sumbang', {});
+      ingatProyek(hasil.proyek);
+      if (data) data.balokHariIni = hasil.balokHariIni;
+      if (data?.aku) data.aku.sudahMenyumbang = true;
+      return hasil.baru;
+    },
 
     async muat(kampung) {
       const nomor = ++urutan;
@@ -113,6 +138,7 @@ export function buatTetangga(alamat) {
         if (!Array.isArray(hasil.rumah)) throw new Error('jawaban tidak dikenal');
         if (kunci && !hasil.aku) simpanKunci(null);
         if (hasil.aku) ingatWarga(hasil.aku);
+        ingatProyek(hasil.proyek);
         data = hasil;
         status = 'buka';
       } catch (galat) {

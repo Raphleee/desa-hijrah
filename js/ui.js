@@ -3,7 +3,8 @@
 import { buatPertemuan } from './bertemu.js';
 import { nomorHari, tanggalLokal } from './progres.js';
 import {
-  CERITA_MULAI, JENIS_TOKOH, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAMBAHAN, WARGA, WARNA_ATAP, WARNA_BAJU, namaBlok, tugasUntuk,
+  CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAMBAHAN,
+  WARGA, WARNA_ATAP, WARNA_BAJU, kemajuanProyek, namaBlok, tugasUntuk,
 } from './pilihan.js';
 
 const PENANDA_ISI = '[ISI'; // awal teks yang belum diisi
@@ -74,8 +75,19 @@ async function ambil(berkas, olah) {
   }
 }
 
+// Jam kumpul mingguan, selalu dalam WIB supaya sama untuk semua orang. null berarti tidak dipakai.
+const HARI = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const menitDari = (jam) => (/^([01]\d|2[0-3])[:.][0-5]\d$/.test(jam) ? Number(jam.slice(0, 2)) * 60 + Number(jam.slice(3)) : null);
+function jamKumpulSah(k) {
+  const hari = HARI.findIndex((h) => h.toLowerCase() === String(k?.hari).toLowerCase());
+  const mulai = menitDari(k?.mulai);
+  const selesai = menitDari(k?.selesai);
+  if (hari < 0 || mulai === null || selesai === null || selesai <= mulai) return null;
+  return { hari, mulai, selesai, teks: terisi(k.teks) ? k.teks : '' };
+}
+
 export async function muatData() {
-  const [konfigurasi, video, soal, sapaan, cerita] = await Promise.all([
+  const [konfigurasi, video, soal, sapaan, cerita, kabar] = await Promise.all([
     ambil('data/konfigurasi.json', (isi) => {
       const f = 'data/konfigurasi.json';
       const doa = periksaBaris(isi?.doaHarian, `${f} (doaHarian)`, ['id', 'judul', 'arab', 'latin', 'arti', 'sumber']);
@@ -83,7 +95,10 @@ export async function muatData() {
       const masalah = [...doa.masalah];
       if (!terisi(salat?.teks)) masalah.push(`${f}: pengingatSalat.teks kosong.`);
       if (terisi(isi?.alamatServer) && !alamatServerSah(isi.alamatServer)) masalah.push(`${f}: alamatServer harus diawali https://.`);
+      const jamKumpul = isi?.jamKumpul ? jamKumpulSah(isi.jamKumpul) : null;
+      if (isi?.jamKumpul && !jamKumpul) masalah.push(`${f}: jamKumpul perlu hari (misalnya "Ahad"), mulai, dan selesai (misalnya "16:00").`);
       return {
+        jamKumpul,
         alamatServer: terisi(isi?.alamatServer) ? alamatServerSah(isi.alamatServer) ?? '' : '',
         doa: doa.baik,
         salat: { teks: terisi(salat?.teks) ? salat.teks : '', waktu: Array.isArray(salat?.waktu) ? salat.waktu.filter(terisi) : [] },
@@ -109,6 +124,11 @@ export async function muatData() {
       if (b.mulai !== undefined && !tanggalSah(b.mulai)) return 'mulai harus berbentuk YYYY-MM-DD';
       return null;
     })),
+    ambil('data/kabar.json', (isi) => periksaBaris(isi, 'data/kabar.json', ['id', 'judul', 'teks', 'tanggal'], (b) => {
+      if (!tanggalSah(b.tanggal)) return 'tanggal harus berbentuk YYYY-MM-DD';
+      if (b.sampai !== undefined && !tanggalSah(b.sampai)) return 'sampai harus berbentuk YYYY-MM-DD';
+      return null;
+    })),
   ]);
   // Urutan asli dipakai untuk episode. Di rak "Baru", yang tertulis belakangan dianggap lebih baru.
   video.urut = [...video.baik];
@@ -119,7 +139,7 @@ export async function muatData() {
     for (const c of cerita.baik) for (const id of c.video) if (!ada.has(id)) cerita.masalah.push(`data/cerita.json, "${c.id}": video "${id}" tidak ada di data/video.json.`);
     for (const s of soal.baik) if (terisi(s.video) && !ada.has(s.video)) soal.masalah.push(`data/soal.json, "${s.id}": video "${s.video}" tidak ada di data/video.json.`);
   }
-  return { konfigurasi, video, soal, sapaan, cerita };
+  return { konfigurasi, video, soal, sapaan, cerita, kabar };
 }
 
 /* ---------- Pembuat elemen ---------- */
@@ -166,13 +186,14 @@ const SALAM_TAMU = [
   'Selamat datang di desa kami!',
   'Mau tinggal di sini? Daftar saja di Balai Warga.',
 ];
+const HADIAH = `Kamu mendapat 1 bahan dan ${KOIN_KEGIATAN} koin.`;
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
 const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
 const KOTAK_KETIK = ['nama-rumah', 'kode-pulih'];
 const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
 export function buatUI({ data, progres, dunia, tetangga }) {
-  const { konfigurasi, video, soal, sapaan, cerita } = data;
+  const { konfigurasi, video, soal, sapaan, cerita, kabar: kabarDesa } = data;
 
   const popup = document.getElementById('popup');
   const isiPopup = document.getElementById('isi-popup');
@@ -237,9 +258,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   // Menyamakan desa 3D dan bilah bawah dengan status warga.
   function sinkronWarga() {
+    dunia?.aturProyek(tetangga.proyek);
     dunia?.aturTugas(warga() ? tugas() : null);
     dunia?.aturKampung(rumahTerlihat(), blokTerlihat() ? namaBlok(blokTerlihat()) : '');
-    document.getElementById('jumlah').textContent = warga() ? `${progres.bahan} bahan` : 'Tamu';
+    document.getElementById('jumlah').textContent = warga() ? `${progres.bahan} bahan · ${progres.koin} koin` : 'Tamu';
     document.getElementById('tombol-kegiatan').replaceChildren(
       ...(warga() ? ['Kegiatan ', el('span', { id: 'hitung-kegiatan' }, `${progres.kegiatanSelesai}/3`)] : ['Daftar jadi warga']),
     );
@@ -247,7 +269,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   // Menyamakan semuanya dengan progres.
   function sinkron() {
-    dunia?.aturRumah({ tahap: progres.rumah, tambahan: progres.tambahan, bangun: progres.bangun });
+    dunia?.aturRumah({ tahap: progres.rumah, tambahan: progres.tambahan, bangun: progres.bangun, ragam: progres.ragam });
     dunia?.aturKebun(progres.kebun);
     sinkronWarga();
     kabarkanRumah();
@@ -255,7 +277,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   /* ---------- Perumahan Warga ---------- */
 
-  const bentukRumahku = () => ({ tahap: progres.rumah, tambahan: progres.tambahan, atap: progres.rupa.atap });
+  const bentukRumahku = () => ({ tahap: progres.rumah, tambahan: progres.tambahan, atap: progres.rupa.atap, ragam: progres.ragam });
 
   async function kabarkanRumah() {
     tetangga.titipkan(progres.titipan);
@@ -269,7 +291,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   function tampilkanKampung() {
     sinkronWarga();
-    const terlihat = ['kampung', 'tetangga', 'balai', 'desaku'].includes(panelAktif);
+    const terlihat = ['kampung', 'tetangga', 'balai', 'desaku', 'proyek', 'papan', 'kegiatan'].includes(panelAktif);
     if (terlihat || modeDaftar) gambar();
   }
 
@@ -317,6 +339,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     saatDisapa: (nama, teks) => kabari(`${nama}: “${teks}” Ketuk orangnya untuk membalas.`),
     saatDatang: (nama, sudahAda) => { if (!popup.open) kabari(`${sebutNama(nama)} ${sudahAda ? 'sedang ada di' : 'datang ke'} desa.`); },
     saatTersambung: () => muatKampung(),
+    saatProyek: () => {
+      dunia.aturProyek(tetangga.proyek);
+      if (!modeDaftar && ['proyek', 'papan'].includes(panelAktif)) gambar();
+    },
   });
 
   function sedangDiDesa() {
@@ -330,6 +356,86 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           el('button', { type: 'button', kelas: 'utama', 'aria-label': `Temui ${o.nama}`, klik: () => datangi(`orang${o.id}`) }, 'Temui'))))
         : online === 0 && el('p', { kelas: 'keterangan' }, 'Belum ada warga lain yang sedang bermain. Ajak temanmu membuka desa bersama.'),
       online > orang.length && el('p', { kelas: 'keterangan' }, `${online - orang.length} warga lain sedang di tempat yang belum terlihat dari sini.`));
+  }
+
+  /* ---------- Jam kumpul, proyek bersama, dan Pasar ---------- */
+
+  function jamKumpul() {
+    const k = konfigurasi.jamKumpul;
+    if (!k) return null;
+    const wib = new Date(Date.now() + 7 * 3600e3);
+    const menit = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+    const jam = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
+    const harinya = wib.getUTCDay() === k.hari;
+    return {
+      sekarang: harinya && menit >= k.mulai && menit < k.selesai,
+      nanti: harinya && menit < k.mulai,
+      waktu: `${jam(k.mulai)}–${jam(k.selesai)} WIB`,
+      jadwal: `Setiap ${HARI[k.hari]}, ${jam(k.mulai)}–${jam(k.selesai)} WIB`,
+      teks: k.teks,
+    };
+  }
+
+  // Hanya muncul pada harinya, supaya menu tidak penuh.
+  function pengingatKumpul() {
+    const k = jamKumpul();
+    if (!k?.sekarang && !k?.nanti) return null;
+    return el('p', { kelas: 'tukang' }, el('strong', {}, k.sekarang ? 'Sedang jam kumpul! ' : 'Hari ini ada jam kumpul. '), k.waktu);
+  }
+
+  const proyekBerjalan = () => kemajuanProyek(tetangga.proyek).find((p) => !p.jadi) ?? null;
+
+  function batangProyek(p) {
+    return el('div', { kelas: 'kemajuan' },
+      el('p', {}, el('strong', {}, p.nama), ` ${p.ada} dari ${p.butuh} balok`),
+      el('progress', { max: p.butuh, value: p.ada, 'aria-label': `Balok untuk ${p.nama}` }));
+  }
+
+  function pasangBalok() {
+    const sebelum = proyekBerjalan();
+    denganServer(() => tetangga.sumbang(), (baru) => {
+      if (!baru) return 'Kamu sudah memasang balok hari ini.';
+      const p = kemajuanProyek(tetangga.proyek).find((d) => d.id === sebelum.id);
+      return p.jadi ? `${p.nama} selesai! ${p.selesai}` : `Balokmu terpasang. ${p.nama} sekarang ${p.ada} dari ${p.butuh}.`;
+    });
+  }
+
+  function bagianBalok() {
+    if (!proyekBerjalan()) return null;
+    if (!warga()) return ajakanDaftar('Warga bisa ikut memasang balok setiap hari. Mendaftar gratis.');
+    if (tetangga.status !== 'buka') return el('p', { kelas: 'tukang' }, 'Tukang sedang istirahat karena server desa mati. Coba lagi nanti.');
+    if (tetangga.aku?.sudahMenyumbang) return el('p', { kelas: 'tukang' }, 'Balokmu hari ini sudah terpasang. Terima kasih! Besok bisa memasang lagi.');
+    if (progres.soal?.benar) return el('button', { type: 'button', kelas: 'utama lebar', id: 'pasang-balok', klik: pasangBalok }, 'Pasang 1 balok');
+    if (progres.soal) return el('p', { kelas: 'tukang' }, 'Jawaban misimu belum tepat hari ini. Besok ada kesempatan baru untuk mendapat balok.');
+    return el('section', { kelas: 'tukang' },
+      el('p', {}, 'Jawab misi cerita hari ini dengan benar untuk mendapat 1 balok.'),
+      el('button', { type: 'button', kelas: 'utama', klik: () => datangi('cerita') }, 'Ke Rumah Cerita'));
+  }
+
+  // Satu barang: beli, pasang, atau simpan.
+  function barisBarang(b) {
+    const punya = progres.punya.includes(b.id);
+    const dipakai = progres.ragam.includes(b.id);
+    const kurang = b.harga - progres.koin;
+    const terkunci = !punya && progres.rumah < b.syarat;
+    const keterangan = dipakai ? 'Sedang dipakai' : punya ? 'Sudah punya' : terkunci ? `Setelah ${TAHAP_RUMAH[b.syarat].nama.toLowerCase()} jadi · ${b.harga} koin` : `${b.harga} koin`;
+    const setelah = (teks) => { sinkron(); gambar(`barang-${b.id}`); kabari(teks); };
+    let tombol = null;
+    if (dipakai) {
+      tombol = el('button', { type: 'button', kelas: 'pilih', id: `barang-${b.id}`, 'aria-label': `Simpan ${b.nama}`, klik: () => { progres.simpanBarang(b.id); setelah(`${b.nama} disimpan.`); } }, 'Simpan');
+    } else if (punya) {
+      tombol = el('button', { type: 'button', kelas: 'utama', id: `barang-${b.id}`, 'aria-label': `Pasang ${b.nama}`, klik: () => { progres.pakai(b.id); setelah(`${b.nama} terpasang di rumahmu.`); } }, 'Pasang');
+    } else if (!terkunci) {
+      tombol = el('button', {
+        type: 'button', kelas: 'utama', id: `barang-${b.id}`, disabled: kurang > 0, 'aria-label': `Beli ${b.nama}, ${b.harga} koin`,
+        klik: () => { if (progres.beli(b.id)) setelah(`${b.nama} terpasang di rumahmu.`); },
+      }, kurang > 0 ? `Kurang ${kurang}` : 'Beli');
+    }
+    return el('li', { kelas: 'kegiatan' },
+      el('div', { kelas: b.warna ? 'barang-warna' : null },
+        b.warna && el('span', { kelas: 'contoh-warna', style: `background-color: ${b.warna}`, 'aria-hidden': 'true' }),
+        el('div', {}, el('strong', {}, b.nama), el('small', {}, keterangan))),
+      tombol);
   }
 
   // Warga boleh memilih tidak terlihat.
@@ -615,7 +721,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             progres.jawabSoal(s.id, i + 1, benar);
             sinkron();
             gambar('hasil-soal');
-            kabari(benar ? 'Benar! Kamu mendapat 1 bahan.' : 'Belum tepat. Besok ada pertanyaan baru.');
+            kabari(benar ? `Benar! ${HADIAH}` : 'Belum tepat. Besok ada pertanyaan baru.');
           },
         }, teks))),
         el('p', { kelas: 'keterangan' }, 'Kamu punya satu kesempatan setiap hari.'));
@@ -624,7 +730,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       el('h3', {}, jawaban.benar ? 'Jawabanmu benar' : 'Belum tepat hari ini'),
       el('p', {}, s.tanya),
       el('p', {}, el('strong', {}, `Jawaban: ${s.pilihan[s.jawaban - 1]}. `), s.penjelasan),
-      el('p', { kelas: 'keterangan' }, `Sumber: ${s.sumber}`));
+      el('p', { kelas: 'keterangan' }, `Sumber: ${s.sumber}`),
+      jawaban.benar && proyekBerjalan() && tetangga.status === 'buka' && !tetangga.aku?.sudahMenyumbang
+        && el('button', { type: 'button', kelas: 'utama lebar', klik: () => datangi('proyek') }, 'Bawa 1 balok ke proyek bersama'));
   }
 
   // Yang dicatat hanya "pernah dibuka". Web tidak bisa tahu videonya ditonton atau tidak.
@@ -694,7 +802,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     let tombol = null;
     if (!dunia) {
       // Tanpa 3D tidak ada tokoh yang bisa berjalan, jadi cukup satu tombol.
-      tombol = el('button', { type: 'button', kelas: 'utama', klik: () => { progres.majuBantu(3); sinkron(); gambar(); kabari('Terima kasih! Kamu mendapat 1 bahan.'); } }, 'Bantu');
+      tombol = el('button', { type: 'button', kelas: 'utama', klik: () => { progres.majuBantu(3); sinkron(); gambar(); kabari(`Terima kasih! ${HADIAH}`); } }, 'Bantu');
     } else if (modeDaftar) {
       tombol = el('button', { type: 'button', kelas: 'utama', klik: () => aturMode(false) }, 'Ke desa');
     } else if (t.langkah !== 1 || t.jenis === 'ember') {
@@ -747,7 +855,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         const s = progres.soal;
         if (!warga()) return [sedangDiDesa(), ajakanDaftar('Kegiatan harian khusus untuk warga. Daftar dulu, lalu kumpulkan bahan untuk membangun rumahmu.')];
         return [
-          el('p', { kelas: 'pengantar' }, 'Tiap kegiatan memberi 1 bahan bangunan. Kumpulkan, lalu bangun rumahmu sedikit demi sedikit.'),
+          el('p', { kelas: 'pengantar' }, `Tiap kegiatan memberi 1 bahan untuk membangun dan ${KOIN_KEGIATAN} koin untuk belanja di Pasar.`),
+          pengingatKumpul(),
           pertemuan?.daftar.length > 0 && sedangDiDesa(),
           el('ul', {},
             soal.baik.length > 0 && barisKegiatan('Misi cerita',
@@ -758,7 +867,13 @@ export function buatUI({ data, progres, dunia, tetangga }) {
               el('button', { type: 'button', kelas: 'utama', klik: () => datangi('kebun') }, 'Datangi')),
             barisBantu()),
           kemajuanRumah(),
+          proyekBerjalan() && el('section', {},
+            el('h3', {}, 'Proyek bersama'),
+            batangProyek(proyekBerjalan()),
+            el('button', { type: 'button', kelas: 'pilih', id: 'ke-proyek', klik: () => datangi('proyek') }, tetangga.aku?.sudahMenyumbang ? 'Lihat proyeknya' : 'Ikut membangun')),
           !pertemuan?.daftar.length && sedangDiDesa(),
+          el('button', { type: 'button', kelas: 'tombol-teks', klik: () => datangi('pasar') }, 'Belanja di Pasar'),
+          el('button', { type: 'button', kelas: 'tombol-teks', klik: () => datangi('papan') }, 'Baca Papan Kabar'),
           !progres.sapaanSudah && giliran(sapaan.baik) && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('gerbang') }, 'Buka sapaan hari ini'),
           el('button', { type: 'button', kelas: 'tombol-teks', klik: () => datangi('kampung') }, 'Kunjungi Perumahan Warga'),
           kotakMasalah(soal.masalah),
@@ -912,7 +1027,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
               const { id, nama } = orangDipilih;
               denganServer(() => pertemuan.sapa(id, i), () => {
                 if (panelAktif === 'bertemu') popup.close();
-                return `Kamu ke ${nama}: “${teks}”`;
+                const hadiah = progres.hadiahSapa();
+                if (hadiah) sinkron();
+                return `Kamu ke ${nama}: “${teks}”${hadiah ? ` Kamu mendapat ${KOIN_SAPA} koin.` : ''}`;
               });
             },
           }, teks))),
@@ -931,6 +1048,77 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           el('p', { kelas: 'pengantar' }, `Tetanggamu sudah membangun sampai tahap ${(TAHAP_RUMAH[r.tahap]?.nama ?? 'rumah').toLowerCase()}. Beri salam?`),
           tombolSalam(r.petak),
         ];
+      },
+    },
+
+    proyek: {
+      judul: 'Proyek Bersama',
+      isi: () => {
+        const semua = kemajuanProyek(tetangga.proyek);
+        const kini = proyekBerjalan();
+        const hariIni = tetangga.data?.balokHariIni ?? 0;
+        return [
+          el('p', { kelas: 'pengantar' }, kini ? 'Dibangun oleh semua warga, satu balok sehari dari tiap rumah.' : 'Semua proyek sudah selesai. Terima kasih, warga! Tunggu proyek berikutnya.'),
+          kini && batangProyek(kini),
+          bagianBalok(),
+          kini && hariIni > 0 && el('p', { kelas: 'keterangan' }, `Hari ini sudah terpasang ${hariIni} balok.`),
+          el('ol', { kelas: 'perjalanan' }, semua.map((p) => el('li', { kelas: p.jadi ? 'tercapai' : '' },
+            el('strong', {}, p.nama),
+            el('small', {}, p.jadi ? 'Sudah jadi' : p === semua.find((d) => !d.jadi) ? 'Sedang dibangun' : `${p.butuh} balok`)))),
+          el('p', { kelas: 'keterangan' }, 'Balok yang sudah terpasang tidak pernah berkurang. Tidak ada daftar siapa yang paling banyak menyumbang.'),
+        ];
+      },
+    },
+
+    pasar: {
+      judul: 'Pasar',
+      isi: () => {
+        if (!warga()) return [ajakanDaftar('Warga bisa membeli cat, bentuk atap, dan hiasan untuk rumahnya dengan koin dari kegiatan harian.')];
+        return [
+          el('p', { kelas: 'pengantar' }, 'Kamu punya ', el('strong', {}, `${progres.koin} koin`), `. Tiap kegiatan harian memberi ${KOIN_KEGIATAN} koin.`),
+          JENIS_BARANG.map((j) => {
+            const isi = PASAR.filter((b) => b.jenis === j.id);
+            const asli = !isi.some((b) => progres.ragam.includes(b.id));
+            return el('section', {},
+              el('h3', {}, j.nama),
+              j.asli && el('p', { kelas: 'keterangan' }, asli ? `Sekarang memakai ${j.asli.toLowerCase()}.` : `Tekan Simpan untuk kembali ke ${j.asli.toLowerCase()}.`),
+              el('ul', {}, isi.map(barisBarang)));
+          }),
+          !modeDaftar && el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Lihat rumahku'),
+          el('p', { kelas: 'keterangan' }, 'Koin hanya didapat dari bermain. Tidak dijual dan tidak bisa ditukar dengan uang.'),
+        ].flat();
+      },
+    },
+
+    papan: {
+      judul: 'Papan Kabar',
+      isi: () => {
+        const hariIni = tanggalLokal();
+        const tampil = kabarDesa.baik.filter((k) => k.tanggal <= hariIni && (!k.sampai || k.sampai >= hariIni))
+          .sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 5);
+        // Video yang tayang dalam 7 hari terakhir diumumkan sendiri.
+        const terbaru = video.baik.find((v) => v.tanggal <= hariIni);
+        const baru = terbaru && hariDari(hariIni) - hariDari(terbaru.tanggal) < 7;
+        const k = jamKumpul();
+        const kini = proyekBerjalan();
+        const jadi = kemajuanProyek(tetangga.proyek).findLast((p) => p.jadi);
+        return [
+          k && el('section', {},
+            el('h3', {}, k.sekarang ? 'Sedang jam kumpul!' : 'Jam kumpul desa'),
+            el('p', { kelas: 'tanya' }, k.jadwal),
+            k.teks && el('p', {}, k.teks)),
+          tampil.map((d) => el('section', {},
+            el('h3', {}, d.judul),
+            el('p', {}, d.teks),
+            el('p', { kelas: 'keterangan' }, tanggalIndonesia(d.tanggal)))),
+          baru && el('section', {}, el('h3', {}, 'Cerita baru'), daftarVideo([terbaru])),
+          el('section', {},
+            el('h3', {}, 'Proyek bersama'),
+            jadi && el('p', {}, el('strong', {}, `${jadi.nama} sudah jadi. `), jadi.selesai),
+            kini && batangProyek(kini),
+            !modeDaftar && el('button', { type: 'button', kelas: 'pilih', klik: () => datangi('proyek') }, 'Ke tempat proyek')),
+          kotakMasalah(kabarDesa.masalah),
+        ].flat();
       },
     },
 
@@ -989,7 +1177,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
                   progres.rawatKebun();
                   sinkron();
                   gambar('kebun-beres');
-                  kabari(`${a.kabar} Kamu mendapat 1 bahan.`);
+                  kabari(`${a.kabar} ${HADIAH}`);
                 },
               }, a.tombol)),
           el('p', { kelas: 'keterangan' }, k.panen ? `Sudah ${k.panen} kali panen. Makin sering panen, makin penuh kebunmu.` : 'Makin sering panen, makin penuh kebunmu.'),
@@ -1004,7 +1192,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       isi: () => [
         el('p', { kelas: 'keterangan' }, alamatRumah(warga().kampung, warga().petak)),
         baruJadi && el('p', { kelas: 'tukang' }, el('strong', {}, `${baruJadi} sudah jadi!`), ' Terima kasih sudah sabar menunggu.'),
-        el('p', { kelas: 'pengantar' }, 'Rumahmu sekarang: ', el('strong', {}, TAHAP_RUMAH[progres.rumah].nama), `. Kamu punya ${progres.bahan} bahan.`),
+        el('p', { kelas: 'pengantar' }, 'Rumahmu sekarang: ', el('strong', {}, TAHAP_RUMAH[progres.rumah].nama), `. Kamu punya ${progres.bahan} bahan dan ${progres.koin} koin.`),
         kemajuanRumah(),
         progres.rincian('rumah') && !progres.bangun && tombolBangun('rumah'),
         salamHariIni(),
@@ -1017,16 +1205,19 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             progres.rumah < t.syarat ? `Setelah ${TAHAP_RUMAH[t.syarat].nama.toLowerCase()} jadi.` : `${t.bahan} bahan`,
             progres.tambahan.includes(t.id),
             progres.rumah >= t.syarat && tombolBangun(t.id))))),
+        el('section', { kelas: 'tukang' },
+          el('p', {}, 'Mau rumah yang berbeda? Di Pasar ada cat dinding, bentuk atap, dan hiasan halaman.'),
+          el('button', { type: 'button', kelas: 'utama', klik: () => datangi('pasar') }, 'Ke Pasar')),
         !modeDaftar && progres.rumah >= 1 && pilihWarna('Warna atap', 'atap', WARNA_ATAP),
         ...(modeDaftar ? [] : pilihTokoh()),
         pilihTerlihat(),
         bagianKode(),
         bagianGantiNama(),
         !progres.bisaSimpan && el('p', { kelas: 'masalah' }, 'Browser ini tidak mengizinkan penyimpanan. Progres akan hilang saat halaman ditutup.'),
-        el('p', { kelas: 'keterangan' }, 'Bahan bangunan hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, dan warna atapmu, serta tokohmu saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
+        el('p', { kelas: 'keterangan' }, 'Bahan dan koin hanya bagian dari permainan, bukan hitungan pahala. Kegiatan, bahan, dan koinmu tersimpan di perangkat ini. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, dan warna atapmu, serta tokohmu saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
         mintaReset
           ? el('div', { kelas: 'yakin' },
-            el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
+            el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, koin, barang Pasar, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
             el('button', {
               type: 'button',
               kelas: 'bahaya',
@@ -1109,7 +1300,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     const t = tugas();
     sinkron();
     if (langkah === 2) kabari(t.jenis === 'kambing' ? `Ketemu! Ajak kambingnya pulang ke rumah ${WARGA[t.tujuan]}.` : `Embernya sudah kamu bawa. Antar ke rumah ${WARGA[t.tujuan]}.`);
-    else kabari(`${WARGA[t.tujuan]}: “Terima kasih banyak!” Kamu mendapat 1 bahan.`);
+    else kabari(`${WARGA[t.tujuan]}: “Terima kasih banyak!” ${HADIAH}`);
   }
 
   /* ---------- Menggambar popup dan versi daftar ---------- */
@@ -1229,7 +1420,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   // Rumah tetangga disegarkan tiap menit, hanya saat kampungnya sedang dilihat.
   setInterval(() => {
     if (document.hidden || sibuk || mintaPindah || sedangMengetik()) return;
-    if (panelAktif === 'kampung' || (!modeDaftar && dunia?.diKampung())) muatKampung(tetangga.data?.kampung);
+    if (['kampung', 'proyek'].includes(panelAktif) || (!modeDaftar && dunia?.diKampung())) muatKampung(tetangga.data?.kampung);
   }, 60000);
 
   // Layar dimatikan atau pindah aplikasi: tokohnya ikut meninggalkan desa.

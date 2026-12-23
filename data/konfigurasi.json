@@ -4,6 +4,12 @@
   "linkChannel": "https://www.youtube.com/@quranbercerita",
   "musimAktif": "biasa",
   "alamatServer": "https://desa-hijrah.tail5fa1fb.ts.net",
+  "jamKumpul": {
+    "hari": "Ahad",
+    "mulai": "16:00",
+    "selesai": "16:30",
+    "teks": "Buka desa di waktu yang sama supaya bisa bertemu dan saling menyapa warga lain."
+  },
   "pengingatSalat": {
     "teks": "Sudah salat? Yuk, berhenti sejenak dan siapkan diri. Ikuti azan atau jadwal salat di daerahmu.",
     "waktu": ["Subuh", "Zuhur", "Asar", "Magrib", "Isya"]

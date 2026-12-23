@@ -46,15 +46,26 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 { "id": "s8", "tanya": "Sudah ... hari ini?", "teks": "Kalimat pendek.", "belum": "Tidak apa-apa, ..." }
 ```
 
+**Menulis di Papan Kabar** (`data/kabar.json`). Tampil mulai `tanggal`. `sampai` boleh dihapus kalau kabarnya tidak punya batas waktu. Video baru dan kemajuan proyek diumumkan sendiri.
+
+```json
+{ "id": "k2", "judul": "Judul kabar", "teks": "Isi kabar.", "tanggal": "2026-12-31", "sampai": "2027-01-07" }
+```
+
+**Jam kumpul desa** ada di `data/konfigurasi.json` (`jamKumpul`), selalu dalam WIB. Hapus bagian itu kalau tidak dipakai.
+
 **Pengingat salat, doa, link channel** ada di `data/konfigurasi.json`.
 
-**Harga rumah, nama warga, dan letak kambing** ada di `js/pilihan.js`.
+**Harga rumah, barang Pasar, proyek bersama, nama warga, dan letak kambing** ada di `js/pilihan.js`. Setelah mengubahnya, nyalakan ulang server.
 
 ## Aturan permainan
 
 - Bahan bangunan paling banyak 3 sehari: misi cerita, rawat kebun, bantu warga.
 - Bahan misi cerita didapat dari jawaban yang benar, bukan dari membuka video. Menonton tidak wajib.
 - Gubuk > rumah kayu (6) > rumah bata (15) > lantai dua (30). Kalau tiga kegiatan selesai setiap hari, lantai dua jadi di hari ke-18.
+- Tiap kegiatan juga memberi 5 koin. Menyapa warga yang sedang online memberi 2 koin, sekali sehari.
+- Koin dipakai di Pasar untuk cat dinding, bentuk atap, dan hiasan halaman. Barangnya langsung terpasang. Koin tidak dijual, tidak bisa dikirim, dan tidak bisa ditukar uang.
+- Proyek bersama: jawaban misi yang benar memberi hak memasang 1 balok sehari. Urutannya Jembatan Taman (15), Taman Bunga (30), Air Mancur (45). Pulau Taman baru bisa didatangi setelah jembatannya jadi.
 - Bangunan jadi keesokan harinya. Yang sudah dibangun tidak pernah hilang.
 - Sapaan "Sudah" menyalakan satu lentera sehari. Lentera tidak memengaruhi rumah.
 - Hari dihitung dari jam HP, jadi mengubah tanggal HP bisa melewati waktu tunggu.
@@ -94,7 +105,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 - Data ada di `server/data-kampung/`. Jangan diunggah ke GitHub.
 - Cadangan dibuat sekali sehari di `server/data-kampung/cadangan-harian/`, 14 hari terakhir. Untuk memakainya: tutup jendela server, pindahkan `kampung.db`, `kampung.db-wal`, dan `kampung.db-shm` ke folder lain, salin satu cadangan ke `data-kampung/` dengan nama `kampung.db`, lalu nyalakan server. Cadangan ini masih di laptop yang sama, jadi sesekali salin ke flashdisk.
 - Kode pemulihan dibuat warga sendiri di popup rumahnya. Server menyimpan sidik kodenya dan salinan bahan, kebun, serta tahap rumah. Jawaban sapaan, lentera, dan daftar tontonan tidak ikut dikirim. Admin tidak bisa melihat kodenya.
-- Yang disimpan: nama rumah yang diketik, bentuk rumah, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
+- Untuk proyek bersama, server menyimpan jumlah balok dan rumah mana yang sudah memasang (7 hari). Penyumbangnya tidak pernah ditampilkan. Server tidak bisa memeriksa jawaban soalnya, hanya membatasi satu balok sehari.
+- Yang disimpan: nama rumah yang diketik, bentuk rumah, barang Pasar yang dipakai, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
 - Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
 - Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
 ## Wajib sebelum publikasi

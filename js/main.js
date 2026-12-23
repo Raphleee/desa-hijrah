@@ -2,7 +2,7 @@
 
 import { buatProgres } from './progres.js';
 import { buatUI, muatData } from './ui.js';
-import { JUMLAH_PETAK, KAMPUNG, WARGA, WARNA_ATAP, diDarat } from './pilihan.js';
+import { JUMLAH_PETAK, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, diDarat } from './pilihan.js';
 import { buatTetangga } from './tetangga.js';
 
 const JARAK_MIN = 9;
@@ -16,6 +16,9 @@ const SUDUT = {
   cerita: { arah: 0.55, tinggi: 1.14, jarak: 21, y: 2.2 },
   kebun: { arah: 0.1, tinggi: 0.95, jarak: 20, y: 0.8 },
   balai: { arah: 0.5, tinggi: 1.08, jarak: 17, y: 1.8 },
+  pasar: { arah: 0.5, tinggi: 1.08, jarak: 15, y: 1.5 },
+  papan: { arah: 0.3, tinggi: 1.12, jarak: 12, y: 1.4 },
+  proyek: { arah: 0.3, tinggi: 0.95, jarak: 24, y: 0.8 },
   rumah: { arah: 0.42, tinggi: 1.1, jarak: 16, y: 1.8 },
   tokoh: { arah: 0.42, tinggi: 1.2, jarak: 7, y: 0.95 },
   kampung: { arah: 0.42, tinggi: 1.12, jarak: 14, y: 1.4 },
@@ -77,7 +80,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   /* ---------- Papan nama yang mengikuti bangunan ---------- */
 
-  const NAMA = { gerbang: 'Gerbang', masjid: 'Masjid', cerita: 'Rumah Cerita', kebun: 'Kebun', balai: 'Balai Warga', kampung: 'Perumahan Warga' };
+  const NAMA = { gerbang: 'Gerbang', masjid: 'Masjid', cerita: 'Rumah Cerita', kebun: 'Kebun', balai: 'Balai Warga', pasar: 'Pasar', papan: 'Papan Kabar', proyek: 'Proyek Bersama', kampung: 'Perumahan Warga' };
   const titik = new THREE.Vector3();
   function buatLabel(teks, k, saatKlik) {
     const tombol = document.createElement('button');
@@ -259,9 +262,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   function batasiGeser() {
     const t = kontrol.target;
-    if (diDarat(t.x, t.z, 2) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46)) return;
+    if (diDarat(t.x, t.z, 2) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 3 && t.x > 28 && t.x < 46)) return;
     // Kembali ke pulau yang paling dekat.
-    const pulau = t.z > 37 ? { x: KAMPUNG.x, z: KAMPUNG.z, jari: KAMPUNG.jari - 2 } : { x: 0, z: 0, jari: BATAS_GESER };
+    const pulau = t.x > 37 && t.z < 30 ? { ...TAMAN, jari: TAMAN.jari - 2 } : t.z > 37 ? { x: KAMPUNG.x, z: KAMPUNG.z, jari: KAMPUNG.jari - 2 } : { x: 0, z: 0, jari: BATAS_GESER };
     const jauh = Math.hypot(t.x - pulau.x, t.z - pulau.z);
     if (jauh <= pulau.jari) return;
     const dx = (t.x - pulau.x) * (pulau.jari / jauh - 1);
@@ -713,6 +716,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
         l.isi.textContent = r ? (r.milikku ? `${r.nama} (kamu)` : r.nama) : '';
         l.lebar = l.tombol.offsetWidth || l.lebar;
       });
+      mintaGambar();
+    },
+    aturProyek(jumlah) {
+      tokoh.aturJembatan(desa.aturProyek(jumlah));
       mintaGambar();
     },
     diKampung: () => tokoh.grup.position.z > 38,

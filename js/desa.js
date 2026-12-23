@@ -1,7 +1,9 @@
 // desa.js: semua benda di desa, dibuat dari bentuk dasar Three.js.
 
 import * as THREE from 'three';
-import { JARI_DESA as JARI_PULAU, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, WARNA_ATAP } from './pilihan.js';
+import {
+  JARI_DESA as JARI_PULAU, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, TAMAN, WARNA_ATAP, kemajuanProyek,
+} from './pilihan.js';
 
 export const MAKS_TAMPIL = 40; // batas tanaman dan lentera yang digambar, demi HP lama
 
@@ -12,7 +14,10 @@ export const KAVLING = {
   cerita: { x: -15, z: 2, jari: 4.2, tinggi: 6.4 },
   kebun: { x: 15, z: 2, jari: 4.7, tinggi: 4.2 },
   balai: { x: -13.5, z: -11.5, jari: 3.6, tinggi: 5.4 },
+  pasar: { x: -22.5, z: 12.5, jari: 3.6, tinggi: 4.6 },
 };
+const PAPAN_KABAR = { x: 3.9, z: 9 };
+const PAPAN_PROYEK = { x: 30.4, z: -0.4 };
 
 const KOLAM = { x: 14, z: -11, jari: 3.4 };
 const SAWAH = { x: 24.5, z: 11.5, jari: 4.6 };
@@ -36,11 +41,13 @@ const POHON_KAMPUNG = [[-17.6, 60], [17.6, 60], [-15.4, 70], [15.4, 70], [-8, 43
 
 // Jalan berupa garis dari titik a ke titik b. Setiap rumah punya jalannya sendiri.
 const JALAN = [
-  ...Object.values(KAVLING).filter((k) => k.x || k.z).map((k) => ({ a: { x: 0, z: 0 }, b: k, lebar: 2.4 })),
+  ...Object.values(KAVLING).filter((k) => (k.x || k.z) && k !== KAVLING.pasar).map((k) => ({ a: { x: 0, z: 0 }, b: k, lebar: 2.4 })),
   { a: { x: 0, z: 0 }, b: { x: 8, z: -17 }, lebar: 2.4 },
   { a: { x: -19, z: -17 }, b: { x: 9.2, z: -17 }, lebar: 2.4 }, // perumahan
   { a: KAVLING.balai, b: { x: -13.5, z: -17 }, lebar: 2 },
   { a: { x: -10.7, z: 14.6 }, b: { x: 10.7, z: 14.6 }, lebar: 2.2 },
+  { a: { x: -10.7, z: 14.6 }, b: KAVLING.pasar, lebar: 2.2 },
+  { a: KAVLING.kebun, b: { x: 33.4, z: TAMAN.z }, lebar: 2.2 }, // menuju Pulau Taman
   { a: KAVLING.kebun, b: { x: 21.2, z: 8.6 }, lebar: 2 },
   { a: KAVLING.gerbang, b: { x: 0, z: 33.4 }, lebar: 2.4 }, // menuju jembatan
   ...RUMAH_WARGA.map((r) => ({ a: r, b: { x: r.x, z: r.z + (r.z < 0 ? 4.5 : 3.4) }, lebar: 1.4 })),
@@ -50,6 +57,9 @@ const JALAN = [
 const LAPANG = [
   ...LETAK_KAMBING.map((t) => ({ ...t, jari: 1.2 })),
   { ...LETAK_EMBER, jari: 1.2 },
+  { ...PAPAN_KABAR, jari: 1.8 },
+  { ...PAPAN_PROYEK, jari: 1.6 },
+  { x: KAVLING.pasar.x + 1.6, z: KAVLING.pasar.z + 4.4, jari: 1.6 },
   { x: KAVLING.balai.x + 1.2, z: KAVLING.balai.z + 5, jari: 2.4 },
   ...RUMAH_WARGA.map((r) => ({ x: r.x + 0.6, z: r.z + 2.8, jari: 1.6 })),
 ];
@@ -318,6 +328,64 @@ function balai(p, kaca) {
   for (const px of [-1.2, 1.2]) kaca.tambah(tabung(0.16, 0.12, 0.34, 6), WARNA.nyala, px, 1.9, 1.3);
 }
 
+const PUTAR_PASAR = 0.35;
+
+// Pasar: dua lapak beratap kain belang.
+function pasar(p, kaca) {
+  const { x, z } = KAVLING.pasar;
+  p.di(x, z, PUTAR_PASAR);
+  kaca.di(x, z, PUTAR_PASAR);
+  const lapak = (px, warna) => {
+    for (const dx of [-1.2, 1.2]) {
+      p.tambah(kotak(0.14, 2.1, 0.14), WARNA.kayuTua, px + dx, 0, 0.5);
+      p.tambah(kotak(0.14, 2.6, 0.14), WARNA.kayuTua, px + dx, 0, -1);
+    }
+    p.tambah(kotak(2.4, 0.85, 0.8), WARNA.kayu, px, 0, 0.35);
+    p.tambah(kotak(2.6, 0.1, 1), '#d9b37a', px, 0.85, 0.35);
+    for (let i = 0; i < 6; i++) p.tambah(kotak(0.46, 0.1, 2.3), i % 2 ? '#fff3da' : warna, px - 1.15 + i * 0.46, 2.3, -0.15, { rx: 0.3 });
+    kaca.tambah(tabung(0.16, 0.12, 0.32, 6), WARNA.nyala, px, 1.75, 0.7);
+  };
+  lapak(-1.55, WARNA.bata);
+  lapak(1.55, WARNA.toska);
+  // Dagangan: kaleng cat, bata, dan genting.
+  ['#a9cfe0', '#b5d6a0', '#f3bfa0'].forEach((w, i) => {
+    p.tambah(tabung(0.17, 0.17, 0.32, 8), '#e9e2d0', -2.2 + i * 0.6, 0.95, 0.35);
+    p.tambah(cakram(0.15, 8), w, -2.2 + i * 0.6, 1.28, 0.35);
+  });
+  for (let i = 0; i < 6; i++) p.tambah(kotak(0.42, 0.16, 0.24), i % 2 ? WARNA.bata : WARNA.bataTua, 0.95 + (i % 3) * 0.46, 0.95 + Math.floor(i / 3) * 0.17, 0.3);
+  for (let i = 0; i < 4; i++) p.tambah(kotak(1.5, 0.14, 0.2), '#b97a4c', 3.4, 0.02 + i * 0.15, 1.1, { ry: 1.3 + i * 0.07 });
+  for (const [px, w] of [[-3.3, '#e8a33d'], [-3.3, '#c1553c']].map((d, i) => [d[0] + i * 0.1, d[1]])) p.tambah(kotak(0.6, 0.4, 0.6), w, px, w === '#c1553c' ? 0.42 : 0, 1.1);
+}
+
+// Papan kayu berkaki dua, dipakai untuk papan kabar dan papan proyek.
+function papanKayu(p, { x, z }, putar, warnaAtap) {
+  p.di(x, z, putar);
+  for (const px of [-1, 1]) p.tambah(kotak(0.15, 2.1, 0.15), WARNA.kayuTua, px, 0, 0);
+  p.tambah(kotak(2.3, 1.3, 0.14), WARNA.kayu, 0, 0.75, 0);
+  p.tambah(atap(2.9, 0.5, 0.9), warnaAtap, 0, 2.1, 0);
+}
+
+function papanKabar(p) {
+  papanKayu(p, PAPAN_KABAR, 0.2, WARNA.bata);
+  // Lembaran kertas tanpa tulisan. Isinya dibaca di popup.
+  for (const [px, py, l, t, w] of [[-0.65, 1.1, 0.7, 0.75, '#fff7e4'], [0.2, 1.3, 0.65, 0.5, '#ffe3a3'], [0.8, 0.95, 0.42, 0.6, '#fff7e4'], [0.15, 0.9, 0.5, 0.32, '#f3bfa0']]) {
+    p.tambah(kotak(l, t, 0.05), w, px, py, 0.08);
+  }
+}
+
+// Pulau Taman. Pulaunya selalu ada, jembatan dan isinya dibangun bersama.
+function pulauTaman(p) {
+  papanKayu(p, PAPAN_PROYEK, 0.2, WARNA.toska);
+  for (let i = 0; i < 4; i++) p.tambah(kotak(0.4, 0.2 + i * 0.22, 0.05), WARNA.emas, -0.75 + i * 0.5, 0.88, 0.08);
+  p.di(0, 0);
+  const { x, z, jari } = TAMAN;
+  p.tambah(new THREE.CylinderGeometry(jari, jari - 0.6, 1.6, 26), '#86ad5a', x, -0.8, z);
+  p.tambah(new THREE.CylinderGeometry(jari - 0.6, 3.5, 5, 13, 2), '#94664a', x, -4.1, z);
+  jalan(p, { a: { x: x - jari + 0.4, z }, b: { x: x - 3, z }, lebar: 2.2 });
+  p.tambah(cakram(4, 20), WARNA.jalan, x, 0.05, z);
+  p.tambah(cakram(2.6, 16), '#9cc96f', x, 0.08, z);
+}
+
 const PETAK = { x: KAVLING.kebun.x + 0.2, z: KAVLING.kebun.z + 0.8, jari: 3.2 };
 
 function kebun(p) {
@@ -482,6 +550,9 @@ export function buatDesa() {
   rumahWarga(p);
   sawah(p);
   kampung(p);
+  pasar(p, kaca);
+  papanKabar(p);
+  pulauTaman(p);
   for (const l of lentera) {
     p.di(l.x, l.z);
     p.tambah(tabung(0.06, 0.1, 1.5, 5), WARNA.kayuTua);
@@ -517,6 +588,7 @@ export function buatDesa() {
     ...RUMAH_WARGA.map((d) => ({ x: d.x + 0.6, z: d.z - 0.3, y: 0.09, skala: 7 })),
     { x: KAVLING.cerita.x + 0.8, z: KAVLING.cerita.z - 0.4, y: 0.09, skala: 11 },
     { x: KAVLING.balai.x + 0.6, z: KAVLING.balai.z - 0.3, y: 0.09, skala: 9 },
+    { x: KAVLING.pasar.x + 0.5, z: KAVLING.pasar.z - 0.3, y: 0.09, skala: 8 },
     { x: 1.2, z: -0.6, y: 0.09, skala: 17 },
   ];
   grup.add(buatKembar(cakram(0.5, 14), new THREE.MeshBasicMaterial({
@@ -525,7 +597,7 @@ export function buatDesa() {
 
   // 4. Awan yang bergeser pelan.
   const gumpal = [];
-  for (const [x, y, z] of [[20, 9, -46], [44, 6, 2], [-13, 6, -48], [-46, 7, 24]]) {
+  for (const [x, y, z] of [[20, 9, -46], [46, 8, -30], [-13, 6, -48], [-46, 7, 24]]) {
     gumpal.push(
       { x, y, z, skala: 2.1 },
       { x: x + 2.4, y: y - 0.4, z, skala: 1.5 },
@@ -621,7 +693,6 @@ export function buatDesa() {
   rumahKayu.tambah(kotak(0.66, 1.25, 0.1), WARNA.kayuTua, 0, 0.14, 0.7);
 
   const rumahBata = new Perakit();
-  rumahBata.tambah(kotak(2.6, 1.7, 2.1), '#fff3da', 0, 0.14, -0.4);
   rumahBata.tambah(kotak(2.72, 0.4, 2.22), WARNA.bata, 0, 0.14, -0.4);
   for (const x of [-1.3, 1.3]) rumahBata.tambah(kotak(0.18, 1.7, 0.18), WARNA.bata, x, 0.14, 0.65);
   rumahBata.tambah(kotak(0.66, 1.25, 0.1), WARNA.kayuTua, 0, 0.14, 0.72);
@@ -652,7 +723,18 @@ export function buatDesa() {
 
   const lantaiDua = new Perakit();
   lantaiDua.tambah(kotak(2.9, 0.16, 2.4), WARNA.kayu, 0, 0, -0.4);
-  lantaiDua.tambah(kotak(2.4, TINGGI_LANTAI - 0.16, 1.9), '#fff3da', 0, 0.16, -0.4);
+  // Dinding terpisah supaya bisa dicat. Batu alam menambah tonjolan batu di dinding bawah.
+  const WARNA_DINDING = '#fff3da';
+  const bahanDinding = bahanPolos(WARNA_DINDING);
+  const batuAlam = new Perakit();
+  [[-1.02, 0.62], [-0.5, 1.5], [0.05, 1.62], [0.6, 1.52], [1.03, 0.6], [-1.05, 1.55], [1.05, 1.6]].forEach(([x, y], i) => {
+    batuAlam.tambah(kotak(0.34, 0.2, 0.08), i % 2 ? '#a79f8c' : '#d8d1bf', x, y, 0.65);
+  });
+  for (const sisi of [-1.31, 1.31]) {
+    for (let i = 0; i < 9; i++) {
+      batuAlam.tambah(kotak(0.08, 0.24, 0.42), i % 2 ? '#a79f8c' : '#d8d1bf', sisi, 0.62 + Math.floor(i / 3) * 0.38, -1.15 + (i % 3) * 0.66 + (Math.floor(i / 3) % 2) * 0.24);
+    }
+  }
 
   const kebunBuah = new Perakit();
   for (const [x, z] of [[-2, -1.75], [2, -1.75]]) {
@@ -664,12 +746,50 @@ export function buatDesa() {
     }
   }
 
+  // Hiasan dari Pasar.
+  const lampu = new Perakit();
+  for (const x of [-0.95, 0.95]) {
+    lampu.tambah(tabung(0.05, 0.08, 1, 5), WARNA.kayuTua, x, 0.1, 1.95);
+    lampu.tambah(tabung(0.17, 0.12, 0.3, 6), WARNA.nyala, x, 1.1, 1.95);
+    lampu.tambah(tabung(0.03, 0.22, 0.16, 6), WARNA.kayuTua, x, 1.4, 1.95);
+  }
+  const sumur = new Perakit();
+  sumur.tambah(tabung(0.46, 0.5, 0.5, 9), WARNA.batu, 1.95, 0.1, 0.85);
+  sumur.tambah(cakram(0.36, 9), '#3f7f92', 1.95, 0.62, 0.85);
+  for (const x of [1.53, 2.37]) sumur.tambah(kotak(0.09, 1.3, 0.09), WARNA.kayuTua, x, 0.1, 0.85);
+  sumur.tambah(atap(1.25, 0.45, 0.95), WARNA.bata, 1.95, 1.4, 0.85);
+  const ayam = new Perakit();
+  ayam.tambah(kotak(0.75, 0.55, 0.8), '#c48d57', -2.1, 0.3, -0.35);
+  ayam.tambah(kotak(0.3, 0.32, 0.06), WARNA.kayuTua, -2.1, 0.34, 0.06);
+  ayam.tambah(atap(1.05, 0.42, 1.1), WARNA.bata, -2.1, 0.85, -0.35);
+  for (const [x, z, w] of [[-2.35, 0.55, '#fff7e4'], [-1.75, 0.75, '#c9803f']]) {
+    ayam.tambah(new THREE.IcosahedronGeometry(0.17).scale(0.85, 0.9, 1.15), w, x, 0.3, z);
+    ayam.tambah(new THREE.IcosahedronGeometry(0.09), w, x, 0.5, z + 0.16);
+    ayam.tambah(kotak(0.03, 0.07, 0.1), '#d94f3d', x, 0.56, z + 0.16);
+  }
+  const ikan = new Perakit();
+  ikan.tambah(tabung(0.62, 0.68, 0.16, 10), WARNA.batu, 2.12, 0.08, -0.55);
+  ikan.tambah(cakram(0.52, 10), '#56a5b3', 2.12, 0.26, -0.55);
+  for (const [x, z, s] of [[1.95, -0.4, 0.5], [2.3, -0.65, 2.2], [2.1, -0.85, 4]]) ikan.tambah(new THREE.OctahedronGeometry(0.11).scale(0.5, 0.35, 1.3), '#ee8a3c', x, 0.28, z, { ry: s });
+
   const atapku = new THREE.Group();
   const bahanAtap = bahanPolos(WARNA.toska);
   const cerobong = new Perakit();
   cerobong.tambah(kotak(0.35, 0.9, 0.35), WARNA.kayu, 0.75, 0.5, -0.7);
   const meshCerobong = jadikan(cerobong);
-  atapku.add(new THREE.Mesh(atap(3.3, 1.55, 2.8).translate(0, 0, -0.4), bahanAtap), meshCerobong);
+  const segitiga = new THREE.Shape();
+  segitiga.moveTo(-1.62, 0);
+  segitiga.lineTo(1.62, 0);
+  segitiga.lineTo(0, 1.6);
+  const joglo = new Perakit();
+  joglo.tambah(atap(3.7, 0.75, 3.2, 0.56), '#ffffff', 0, 0, -0.4);
+  joglo.tambah(atap(1.95, 1.3, 1.7, 0.25), '#ffffff', 0, 0.75, -0.4);
+  const bentukAtap = {
+    limas: new THREE.Mesh(atap(3.3, 1.55, 2.8).translate(0, 0, -0.4), bahanAtap),
+    pelana: new THREE.Mesh(new THREE.ExtrudeGeometry(segitiga, { depth: 2.7, bevelEnabled: false }).translate(0, 0, -1.75), bahanAtap),
+    joglo: new THREE.Mesh(joglo.bentuk(), bahanAtap),
+  };
+  atapku.add(...Object.values(bentukAtap), meshCerobong);
 
   const jendelaRumah = (y, z) => {
     const j = new Perakit();
@@ -680,16 +800,31 @@ export function buatDesa() {
   rumahku.visible = false; // muncul di petaknya sendiri setelah menjadi warga
   const lantaiAtas = new THREE.Group();
   lantaiAtas.position.y = TINGGI_ATAP;
-  lantaiAtas.add(jadikan(lantaiDua), jendelaRumah(0.55, 0.55));
+  const alasAtas = jadikan(lantaiDua);
+  const jendelaAtas = jendelaRumah(0.55, 0.55);
+  const dindingAtas = new THREE.Mesh(kotak(2.4, TINGGI_LANTAI - 0.16, 1.9).translate(0, 0.16, -0.4), bahanDinding);
+  const dindingBawah = new THREE.Mesh(kotak(2.6, 1.7, 2.1).translate(0, 0.14, -0.4), bahanDinding);
+  const meshBatu = jadikan(batuAlam);
+  lantaiAtas.add(alasAtas, dindingAtas, jendelaAtas);
   const badan = [jadikan(gubuk), jadikan(rumahKayu), jadikan(rumahBata)];
   const jendelaBawah = jendelaRumah(0.8, 0.68);
   const pelengkap = { taman: jadikan(taman), buah: jadikan(kebunBuah) };
+  const hiasan = { lampu: jadikan(lampu), sumur: jadikan(sumur), ayam: jadikan(ayam), ikan: jadikan(ikan) };
   const tukang = jadikan(perancah);
-  rumahku.add(jadikan(halaman), ...badan, jendelaBawah, lantaiAtas, atapku, ...Object.values(pelengkap), tukang);
+  rumahku.add(
+    jadikan(halaman), ...badan, dindingBawah, meshBatu, jendelaBawah, lantaiAtas, atapku,
+    ...Object.values(pelengkap), ...Object.values(hiasan), tukang,
+  );
   grup.add(rumahku);
 
   // Rumah pengunjung lain memakai bentuk yang sama, digambar sebagai benda kembar.
-  const bahanAtapTetangga = bahanPolos('#ffffff');
+  const bahanPutih = bahanPolos('#ffffff'); // warnanya diatur per rumah
+  const pakai = (r, id) => r?.ragam?.includes(id) ?? false;
+  const atapDipakai = (r) => ['pelana', 'joglo'].find((id) => pakai(r, id)) ?? 'limas';
+  const warnaAsli = new THREE.Color(WARNA_DINDING);
+  const warnaDinding = Object.fromEntries(PASAR.filter((b) => b.jenis === 'dinding').map((b) => [b.id, new THREE.Color(b.warna)]));
+  const catDipakai = (r) => warnaDinding[r.ragam?.find((id) => warnaDinding[id])] ?? warnaAsli;
+  const warnaAtap = WARNA_ATAP.map((w) => new THREE.Color(w.kode));
   const patok = new Perakit();
   patok.tambah(kotak(0.12, 0.8, 0.12), WARNA.kayuTua);
   patok.tambah(kotak(0.9, 0.45, 0.1), WARNA.krem, 0, 0.6, 0.05);
@@ -699,29 +834,37 @@ export function buatDesa() {
     { mesh: badan[1], ada: (r) => r?.tahap === 1 },
     { mesh: badan[2], ada: (r) => r?.tahap >= 2 },
     { mesh: jendelaBawah, ada: (r) => r?.tahap >= 1 },
-    { mesh: lantaiAtas.children[0], ada: (r) => r?.tahap >= 3, y: () => TINGGI_ATAP },
-    { mesh: lantaiAtas.children[1], ada: (r) => r?.tahap >= 3, y: () => TINGGI_ATAP },
-    { mesh: atapku.children[0], bahan: bahanAtapTetangga, ada: (r) => r?.tahap >= 1, y: (r) => TINGGI_ATAP + (r.tahap >= 3 ? TINGGI_LANTAI : 0) },
+    { mesh: dindingBawah, warna: catDipakai, ada: (r) => r?.tahap >= 2 },
+    { mesh: meshBatu, ada: (r) => r?.tahap >= 2 && pakai(r, 'batu') },
+    { mesh: alasAtas, ada: (r) => r?.tahap >= 3, y: () => TINGGI_ATAP },
+    { mesh: dindingAtas, warna: catDipakai, ada: (r) => r?.tahap >= 3, y: () => TINGGI_ATAP },
+    { mesh: jendelaAtas, ada: (r) => r?.tahap >= 3, y: () => TINGGI_ATAP },
+    ...Object.entries(bentukAtap).map(([id, mesh]) => ({
+      mesh,
+      warna: (r) => warnaAtap[r.atap] ?? warnaAtap[0],
+      ada: (r) => r?.tahap >= 1 && atapDipakai(r) === id,
+      y: (r) => TINGGI_ATAP + (r.tahap >= 3 ? TINGGI_LANTAI : 0),
+    })),
+    ...Object.entries(hiasan).map(([id, mesh]) => ({ mesh, ada: (r) => pakai(r, id) })),
     { mesh: pelengkap.taman, ada: (r) => r?.tambahan.includes('taman') },
     { mesh: pelengkap.buah, ada: (r) => r?.tambahan.includes('buah') },
   ].map((b) => {
-    const kembar = buatKembar(b.mesh.geometry, b.bahan ?? b.mesh.material, PETAK_TETANGGA);
+    const kembar = buatKembar(b.mesh.geometry, b.warna ? bahanPutih : b.mesh.material, PETAK_TETANGGA);
     grup.add(kembar);
     return { ...b, kembar };
   });
-  const warnaAtap = WARNA_ATAP.map((w) => new THREE.Color(w.kode));
 
   function aturKampung(rumah) {
     const petakku = PETAK_TETANGGA[rumah.find((r) => r.milikku)?.petak];
     rumahku.visible = Boolean(petakku);
     if (petakku) rumahku.position.set(petakku.x, 0, petakku.z);
-    for (const { kembar, bahan, ada, y } of bagianTetangga) {
+    for (const { kembar, warna, ada, y } of bagianTetangga) {
       let n = 0;
       PETAK_TETANGGA.forEach((k, i) => {
         const r = rumah.find((d) => d.petak === i);
         if (r?.milikku || !ada(r)) return; // rumah sendiri digambar terpisah, lengkap dengan perancahnya
         letakkan(kembar, n, { ...k, y: y?.(r) ?? 0 });
-        if (bahan) kembar.setColorAt(n, warnaAtap[r.atap] ?? warnaAtap[0]);
+        if (warna) kembar.setColorAt(n, warna(r));
         n += 1;
       });
       kembar.count = n;
@@ -729,6 +872,71 @@ export function buatDesa() {
       kembar.instanceMatrix.needsUpdate = true;
       if (kembar.instanceColor) kembar.instanceColor.needsUpdate = true;
     }
+  }
+
+  // Proyek bersama: papan jembatan, lalu bunga, lalu air mancur. Bertambah satu per satu.
+  const proyekAwal = kemajuanProyek(0);
+  const papanJembatan = buatKembar(kotak(0.52, 0.16, 3), bahanPolos('#ffffff'),
+    Array.from({ length: proyekAwal[0].butuh }, (_, i) => ({ x: 33.2 + (i * 8.4) / (proyekAwal[0].butuh - 1), y: -0.07, z: TAMAN.z })));
+  for (let i = 0; i < papanJembatan.count; i++) papanJembatan.setColorAt(i, new THREE.Color(i % 2 ? WARNA.kayu : '#b97a4c'));
+  const kerangka = new Perakit(); // tali dan tiang yang menunggu papannya
+  const pagar = new Perakit();
+  for (const sisi of [-1.45, 1.45]) {
+    kerangka.tambah(kotak(9, 0.1, 0.12), WARNA.kayuTua, 37.4, -0.2, TAMAN.z + sisi);
+    pagar.tambah(kotak(9, 0.12, 0.14), WARNA.kayuTua, 37.4, 0.85, TAMAN.z + sisi);
+    for (let i = 0; i < 6; i++) pagar.tambah(kotak(0.18, 1, 0.18), WARNA.kayuTua, 33.1 + i * 1.72, 0, TAMAN.z + sisi);
+  }
+  const palang = new Perakit(); // penutup jalan selama jembatan belum jadi
+  palang.tambah(kotak(0.14, 0.9, 0.14), WARNA.kayuTua, 32.4, 0, TAMAN.z - 1.2);
+  palang.tambah(kotak(0.14, 0.9, 0.14), WARNA.kayuTua, 32.4, 0, TAMAN.z + 1.2);
+  palang.tambah(kotak(0.1, 0.22, 2.7), WARNA.emas, 32.4, 0.6, TAMAN.z);
+  // Bunga tersusun di tepi pulau, menyisakan jalan masuk dari barat.
+  const letakBunga = Array.from({ length: proyekAwal[1].butuh }, (_, i) => {
+    const s = -Math.PI / 2 + 0.42 + ((i + 0.5) / proyekAwal[1].butuh) * (Math.PI * 2 - 0.84);
+    const r = i % 2 ? 7.9 : 6.3;
+    return { x: TAMAN.x + Math.sin(s) * r, y: 0, z: TAMAN.z + Math.cos(s) * r, putar: i, skala: 0.9 + (i % 3) * 0.2 };
+  });
+  const rumpun = new Perakit();
+  const mahkota = new Perakit();
+  rumpun.tambah(new THREE.IcosahedronGeometry(0.5).scale(1.1, 0.6, 1.1), '#5b9258', 0, 0.2, 0);
+  for (let i = 0; i < 5; i++) {
+    const s = i * 1.257;
+    rumpun.tambah(tabung(0.03, 0.04, 0.5, 4), '#3f7d4c', Math.sin(s) * 0.34, 0.3, Math.cos(s) * 0.34);
+    mahkota.tambah(new THREE.IcosahedronGeometry(0.16), '#ffffff', Math.sin(s) * 0.34, 0.88, Math.cos(s) * 0.34);
+  }
+  const bungaTaman = [buatKembar(rumpun.bentuk(), bahanWarna, letakBunga), buatKembar(mahkota.bentuk(), bahanWarna, letakBunga)];
+  letakBunga.forEach((_, i) => bungaTaman[1].setColorAt(i, warnaKelopak[i % warnaKelopak.length]));
+  const mancur = [new Perakit(), new Perakit(), new Perakit()];
+  mancur[0].tambah(tabung(2.2, 2.35, 0.5, 14), WARNA.batu, 0, 0.05, 0);
+  mancur[0].tambah(cakram(1.95, 14), '#8c8672', 0, 0.56, 0);
+  mancur[1].tambah(tabung(0.3, 0.45, 1.3, 8), WARNA.krem, 0, 0.5, 0);
+  mancur[1].tambah(tabung(1.05, 0.4, 0.35, 12), WARNA.batu, 0, 1.7, 0);
+  mancur[2].tambah(cakram(1.95, 14), '#56a5b3', 0, 0.6, 0);
+  mancur[2].tambah(cakram(0.9, 12), '#74bcc4', 0, 2.07, 0);
+  mancur[2].tambah(tabung(0.05, 0.16, 1.1, 6), '#d4f0f4', 0, 2, 0);
+  for (let i = 0; i < 8; i++) {
+    const s = i * 0.785;
+    mancur[2].tambah(tabung(0.05, 0.09, 1.45, 5), '#bfe6ec', Math.sin(s) * 1.12, 0.6, Math.cos(s) * 1.12);
+  }
+  const meshMancur = mancur.map(jadikan);
+  for (const m of meshMancur) m.position.set(TAMAN.x, 0, TAMAN.z);
+  const meshPagar = jadikan(pagar);
+  const meshPalang = jadikan(palang);
+  grup.add(papanJembatan, jadikan(kerangka), meshPagar, meshPalang, ...bungaTaman, ...meshMancur);
+
+  // Mengembalikan true kalau jembatannya sudah bisa dilewati.
+  function aturProyek(jumlah) {
+    const [jembatan, taman, air] = kemajuanProyek(jumlah);
+    papanJembatan.count = jembatan.ada;
+    papanJembatan.visible = jembatan.ada > 0;
+    meshPagar.visible = jembatan.jadi;
+    meshPalang.visible = !jembatan.jadi;
+    for (const b of bungaTaman) {
+      b.count = taman.ada;
+      b.visible = taman.ada > 0;
+    }
+    meshMancur.forEach((m, i) => { m.visible = air.ada >= ((i + 1) * air.butuh) / 3; });
+    return jembatan.jadi;
   }
 
   // Barang yang dicari atau diantar saat membantu warga.
@@ -769,6 +977,8 @@ export function buatDesa() {
   const tempat = {
     ...KAVLING,
     kampung: { ...PAPAN_KAMPUNG, jari: 1.8, tinggi: 3.4 },
+    papan: { ...PAPAN_KABAR, jari: 1.8, tinggi: 3.4 },
+    proyek: { ...PAPAN_PROYEK, jari: 1.8, tinggi: 3.4 },
     ...Object.fromEntries(PETAK_TETANGGA.map((k, i) => [`tetangga${i}`, { ...k, jari: 3, tinggi: 5 }])),
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 0.4, jari: 3, tinggi: 4 }])),
   };
@@ -808,13 +1018,18 @@ export function buatDesa() {
     });
   }
 
-  function aturRumah({ tahap, tambahan, bangun }) {
+  function aturRumah({ tahap, tambahan, bangun, ragam = [] }) {
     badan.forEach((b, i) => { b.visible = i === Math.min(tahap, 2); });
     jendelaBawah.visible = atapku.visible = tahap >= 1;
     meshCerobong.visible = tahap >= 2;
     lantaiAtas.visible = tahap >= 3;
     atapku.position.y = TINGGI_ATAP + (tahap >= 3 ? TINGGI_LANTAI : 0);
     for (const [id, b] of Object.entries(pelengkap)) b.visible = tambahan.includes(id);
+    for (const [id, b] of Object.entries(hiasan)) b.visible = ragam.includes(id);
+    for (const [id, b] of Object.entries(bentukAtap)) b.visible = atapDipakai({ ragam }) === id;
+    dindingBawah.visible = tahap >= 2;
+    meshBatu.visible = tahap >= 2 && ragam.includes('batu');
+    bahanDinding.color.copy(catDipakai({ ragam }));
     tukang.visible = bangun !== null;
   }
 
@@ -875,6 +1090,10 @@ export function buatDesa() {
     bundar(PETAK.x, PETAK.z, PETAK.jari + 0.2),
     bundar(KAVLING.kebun.x, KAVLING.kebun.z - 3.3, 1.4),
     bundar(KAVLING.balai.x, KAVLING.balai.z, 2.7),
+    bundar(KAVLING.pasar.x, KAVLING.pasar.z, 2.6),
+    bundar(PAPAN_KABAR.x, PAPAN_KABAR.z, 1),
+    bundar(PAPAN_PROYEK.x, PAPAN_PROYEK.z, 1),
+    bundar(TAMAN.x, TAMAN.z, 2.4),
     bundar(KOLAM.x, KOLAM.z, KOLAM.jari + 0.3),
     bundar(SAWAH.x, SAWAH.z, 4.3),
     ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 1.9)),
@@ -894,6 +1113,9 @@ export function buatDesa() {
     kebun: { x: KAVLING.kebun.x - 5, z: KAVLING.kebun.z - 0.4 },
     balai: depan(KAVLING.balai, PUTAR_BALAI, 3.6),
     kampung: { x: -1.6, z: 45.4 },
+    pasar: depan(KAVLING.pasar, PUTAR_PASAR, 3.8),
+    papan: depan(PAPAN_KABAR, 0.2, 1.8),
+    proyek: { x: PAPAN_PROYEK.x, z: PAPAN_PROYEK.z + 1.9 },
     ...Object.fromEntries(PETAK_TETANGGA.map((k, i) => [`tetangga${i}`, { x: k.x, z: k.z + 3.6 }])),
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 3 }])),
   };
@@ -902,8 +1124,10 @@ export function buatDesa() {
   aturCahaya(0);
   aturRumah({ tahap: 0, tambahan: [], bangun: null });
   aturKampung([]);
+  aturProyek(0);
   return {
     aturKampung,
+    aturProyek,
     grup, sasaran, tempat, lentera, rintangan, pintu, benda, aturCahaya, aturRumah, aturKebun, majukan, suasana,
     aturAtap(kode) { bahanAtap.color.set(kode); },
   };
