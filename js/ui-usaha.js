@@ -347,7 +347,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
             return `Tenagamu bertambah ${h.tambahan}.${isi ? ` Masuk ke Tas: ${isi}.` : ''}`;
           }), { kelas: 'utama lebar', mati: !dapat }),
         naik && el('p', { kelas: 'keterangan' }, 'Pasang perabot dan hiasan yang berbeda-beda supaya tenaganya bertambah. Perabot mewah nilainya lebih besar.')),
-      !ui.modeDaftar() && el('div', { kelas: 'dua' },
+      el('div', { kelas: 'dua' },
         tombol('rawat-perabot', 'Lihat perabot', () => ui.buka('perabot'), { kelas: 'pilih' }),
         tombol('rawat-pasar', 'Ke Pasar', () => ui.datangi('pasar'), { kelas: 'pilih' })),
     ];
@@ -380,8 +380,8 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
         MAKANAN[b.id] && tombol('pakai-makanan', sisaMakan() ? `Makan, +${MAKANAN[b.id]}` : 'Sudah kenyang', () => makan(b.id), { mati: !sisaMakan(), sebut: `Makan ${b.nama}` }),
         b.id === 'perkakas' && tombol('pakai-perkakas', 'Pakai', () => aksi('perkakas', {}, (h) => `Perkakas siap dipakai ${h.usaha.perkakas} kali kerja.`), { sebut: 'Pakai perkakas' }),
         b.hiasan && !progres.punya.includes(b.id) && tombol(`hias-${b.id}`, 'Pasang di rumah', () => aksi('rumah', { id: b.id }, () => `${b.nama} terpasang di rumahmu.`, () => progres.pakai(b.id)), { sebut: `Pasang ${b.nama} di rumah` }),
-        !ui.modeDaftar() && (milikProfesi || RAKIT[b.id]) && tombol('olah-barang', 'Olah', () => ui.datangi('bengkel'), { kelas: 'pilih', sebut: `Olah ${b.nama} di Bengkel` }),
-        !ui.modeDaftar() && tombol('jual-barang', 'Jual', () => { rakPasar = 'lapak'; titipan.barang = b.id; ui.datangi('pasar'); }, { kelas: 'pilih', sebut: `Jual ${b.nama} di Pasar` }),
+        (milikProfesi || RAKIT[b.id]) && tombol('olah-barang', 'Olah', () => ui.datangi('bengkel'), { kelas: 'pilih', sebut: `Olah ${b.nama} di Bengkel` }),
+        tombol('jual-barang', 'Jual', () => { rakPasar = 'lapak'; titipan.barang = b.id; ui.datangi('pasar'); }, { kelas: 'pilih', sebut: `Jual ${b.nama} di Pasar` }),
       ].filter(Boolean)),
       el('dl', {},
         el('dt', {}, 'Gunanya'), gunaBarang(b.id).map((t) => el('dd', {}, t)),
@@ -511,7 +511,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
         u.perkakas > 0 && t.tenaga === 1 && el('p', { kelas: 'keterangan' }, `Perkakasmu menambah 1 hasil, masih bisa dipakai ${u.perkakas} kali.`),
         el('p', { kelas: 'keterangan' }, cocok ? `Kamu ${p.nama.toLowerCase()}, jadi hasilmu di sini lebih banyak.` : `${pemilik.nama} mendapat hasil lebih banyak di sini.${p ? '' : ' Pilih profesimu di Bengkel.'}`),
         tombolMakan(),
-        !ui.modeDaftar() && tombol('ke-bengkel', 'Olah di Bengkel', () => ui.datangi('bengkel'), { kelas: 'tombol-teks' }),
+        tombol('ke-bengkel', 'Olah di Bengkel', () => ui.datangi('bengkel'), { kelas: 'tombol-teks' }),
       ]),
     ];
   }
@@ -599,9 +599,9 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       batangKeahlian(),
       daftarResep(),
       bagianRakit(),
-      !ui.modeDaftar() && tombol('buka-tas', 'Buka Tas', () => ui.buka('tas'), { kelas: 'pilih lebar' }),
+      tombol('buka-tas', 'Buka Tas', () => ui.buka('tas'), { kelas: 'pilih lebar' }),
       profesi() && pilihProfesi(),
-      !ui.modeDaftar() && tombol('ke-pasar', 'Jual di Pasar', () => { rakPasar = 'lapak'; ui.datangi('pasar'); }, { kelas: 'utama lebar' }),
+      tombol('ke-pasar', 'Jual di Pasar', () => { rakPasar = 'lapak'; ui.datangi('pasar'); }, { kelas: 'utama lebar' }),
     ];
   }
 
@@ -835,7 +835,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     papan: () => lomba && el('section', {},
       el('h3', {}, 'Lomba blok'),
       lomba.juara.length > 0 && el('p', {}, 'Juara minggu lalu: ', el('strong', {}, lomba.juara.map((n) => `Blok ${n}`).join(' dan ')), '.'),
-      !ui.modeDaftar() && tombol('baca-lomba', 'Lihat lomba minggu ini', () => ui.buka('lomba'), { kelas: 'pilih' })),
+      tombol('baca-lomba', 'Lihat lomba minggu ini', () => ui.buka('lomba'), { kelas: 'pilih' })),
     panel: {
       rawat: { judul: 'Kebutuhan rumah', tempat: 'tokoh', khususWarga: true, isi: isiRawat },
       tas: { judul: 'Tas', tempat: 'tokoh', khususWarga: true, isi: isiTas },

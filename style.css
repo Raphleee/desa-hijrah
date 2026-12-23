@@ -532,6 +532,8 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 .mode-daftar { display: flex; flex-direction: column; }
 .mode-daftar .judul { position: relative; top: 0; left: 0; right: 0; padding: calc(var(--jarak) + env(safe-area-inset-top)) var(--jarak) var(--jarak); }
 
+.kontrol [aria-pressed="true"] { background: var(--toska); color: #fff; }
+
 .info-daftar { position: relative; margin: 0; padding: 0 var(--jarak) 12px; color: #fffaf0; }
 
 #daftar {
@@ -541,6 +543,9 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
   padding: 0 var(--jarak) calc(24px + env(safe-area-inset-bottom));
 }
 
+.kembali { position: sticky; top: 0; z-index: 1; max-width: 680px; margin: 0 auto; padding-bottom: 10px; }
+.kembali button { box-shadow: 0 3px 10px rgb(12 32 44 / 35%); }
+#daftar h2:focus { outline: none; box-shadow: none; }
 .kartu { max-width: 680px; margin: 0 auto 14px; padding: 20px; border-radius: 20px; background: var(--kertas); }
 
 /* ---------- Layar lebar: popup menjadi panel kanan ---------- */

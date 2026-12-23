@@ -110,6 +110,12 @@ Aturan penulisan:
 
 Desa tumbuh sendiri menurut jumlah rumah warga: Desa (25), Desa Maju (100), Kota Kecil (300), Kota (1000). Angkanya ada di `TINGKAT_DESA` dalam `js/pilihan.js`. Admin bisa melihat contohnya dari popup rumahnya.
 
+Satu blok berisi 12 lahan. Kalau semua terisi, blok berikutnya dibuka otomatis. Paling banyak 400 blok, atau 4.800 rumah. Peta menampilkan satu blok, dan blok lain dibuka dari popup Perumahan Warga.
+
+## Versi teks
+
+Menampilkan menu, lalu satu bagian saja. Tombol "Semua menu" selalu terlihat di atas. Bagian baru yang belum dimasukkan ke `MENU_TEKS` di `js/ui.js` muncul di kelompok "Lainnya".
+
 ## Panel dukungan
 
 Tombol hati membuka panel Subscribe. Untuk menampilkan Saweria, isi `linkSaweria` di `data/konfigurasi.json`, misalnya `"https://saweria.co/namakamu"`. Kalau kosong, tombolnya tidak tampil. Dukungan tidak memengaruhi permainan.

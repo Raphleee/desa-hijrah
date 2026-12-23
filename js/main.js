@@ -1021,7 +1021,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     aturKampung(rumah, blok, penduduk = 0) {
       desa.aturKampung(rumah);
       desa.aturPenduduk(penduduk);
-      labelKampung.isi.textContent = blok ? `Perumahan · Blok ${blok}` : 'Perumahan Warga';
+      labelKampung.isi.textContent = blok ? `Perumahan · Blok ${blok} · ${rumah.length} dari ${JUMLAH_PETAK} rumah` : 'Perumahan Warga';
       labelKampung.lebar = labelKampung.tombol.offsetWidth || labelKampung.lebar;
       labelTetangga.forEach((l, i) => {
         const r = rumah.find((d) => d.petak === i);
