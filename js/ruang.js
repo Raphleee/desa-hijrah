@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { buatBadan } from './tokoh.js';
 import { RUANG, muat, perabot, tapakPerabot } from './usaha.js';
 
-const TINGGI_DINDING = 2.7;
+const TINGGI_BIASA = 2.7;
+const TINGGI_ISTANA = 4.2;
+const EMAS = '#dba83a';
+const MARMER = '#fbf8f1';
 const WARNA = { kayu: '#a86b40', kayuTua: '#70452c', kayuMuda: '#c99258', kain: '#fff3da', toska: '#2f8580', bata: '#c1553c', emas: '#e8b23f', besi: '#59666e', daun: '#4c8057' };
 
 /* ---------- Bentuk perabot. Tengahnya di titik nol, menghadap ke depan (+z). ---------- */
@@ -15,6 +18,52 @@ const bola = (r, warna, x, y, z) => [new THREE.IcosahedronGeometry(r, 1), warna,
 const kaki = (l, d, t, warna) => [-1, 1].flatMap((a) => [-1, 1].map((b) => kotak(0.1, t, 0.1, warna, a * (l / 2 - 0.1), 0, b * (d / 2 - 0.1))));
 
 const BENTUK = {
+  // Perabot mewah
+  permadani: () => [
+    kotak(3.86, 0.035, 2.86, EMAS), kotak(3.7, 0.04, 2.7, '#8f2f3a'), kotak(3.2, 0.045, 2.2, '#f1dfb8'), kotak(3.08, 0.05, 2.08, '#8f2f3a'),
+    [new THREE.CylinderGeometry(0.8, 0.8, 0.055, 8).scale(1.35, 1, 1), EMAS, 0, 0.0275, 0], [new THREE.CylinderGeometry(0.62, 0.62, 0.06, 8).scale(1.35, 1, 1), '#274b5e', 0, 0.03, 0],
+    ...[-1, 1].flatMap((a) => [-1, 1].map((b) => [new THREE.CylinderGeometry(0.24, 0.24, 0.055, 4), EMAS, a * 1.2, 0.0275, b * 0.72])),
+  ],
+  sofamewah: () => [
+    kotak(2.86, 0.12, 0.84, EMAS, 0, 0.08), kotak(2.8, 0.34, 0.8, '#1f5a5c', 0, 0.2), kotak(2.8, 0.72, 0.2, '#1f5a5c', 0, 0.4, -0.32), kotak(2.86, 0.07, 0.24, EMAS, 0, 1.12, -0.32),
+    ...[-1.32, 1.32].flatMap((x) => [kotak(0.22, 0.4, 0.82, '#174648', x, 0.42), kotak(0.24, 0.05, 0.86, EMAS, x, 0.82)]),
+    ...[-0.8, 0, 0.8].map((x) => kotak(0.76, 0.12, 0.62, '#2b7274', x, 0.52, 0.07)), kotak(0.36, 0.36, 0.13, EMAS, -0.95, 0.62, -0.12), kotak(0.36, 0.36, 0.13, '#f1dfb8', 0.95, 0.62, -0.12),
+    ...[-1.3, 1.3].flatMap((x) => [-0.32, 0.32].map((z) => kotak(0.08, 0.1, 0.08, EMAS, x, 0, z))),
+  ],
+  ranjangmewah: () => [
+    kotak(2.5, 0.34, 2.75, '#5b3421'), kotak(2.56, 0.07, 2.8, EMAS, 0, 0.34), kotak(2.36, 0.26, 2.55, '#ffffff', 0, 0.4, 0.05), kotak(2.42, 0.1, 1.7, '#8f2f3a', 0, 0.62, 0.45), kotak(2.42, 0.11, 0.14, EMAS, 0, 0.62, -0.4),
+    kotak(2.5, 1.35, 0.14, '#5b3421', 0, 0.3, -1.34), kotak(2.1, 0.9, 0.05, '#e9d3a5', 0, 0.6, -1.25), kotak(2.6, 0.09, 0.18, EMAS, 0, 1.65, -1.34),
+    ...[-0.6, 0.6].flatMap((x) => [kotak(0.86, 0.17, 0.42, '#ffffff', x, 0.66, -0.96), kotak(0.5, 0.16, 0.3, EMAS, x, 0.72, -0.68)]),
+    ...[-1.24, 1.24].flatMap((x) => [-1.32, 1.32].flatMap((z) => [tabung(0.05, 0.06, 2.5, EMAS, x, 0, z, 6), kotak(0.24, 1.9, 0.24, '#fdf3e0', x * 0.95, 0.5, z * 0.96)])),
+    kotak(2.62, 0.12, 2.78, EMAS, 0, 2.45), kotak(2.5, 0.2, 0.05, '#8f2f3a', 0, 2.26, 1.36),
+  ],
+  mejamakan: () => [
+    ...[-0.85, 0.85].flatMap((x) => [tabung(0.12, 0.3, 0.66, EMAS, x, 0, 0, 8)]), kotak(2.8, 0.1, 1.55, MARMER, 0, 0.66), kotak(2.84, 0.04, 1.59, EMAS, 0, 0.63), kotak(0.5, 0.015, 1.56, '#8f2f3a', 0, 0.76),
+    ...[-0.85, 0.85].flatMap((x) => [-0.5, 0.5].flatMap((z) => [tabung(0.2, 0.16, 0.03, '#ffffff', x, 0.76, z, 12), tabung(0.12, 0.12, 0.035, EMAS, x, 0.765, z, 10)])),
+    tabung(0.3, 0.12, 0.16, EMAS, 0, 0.77, 0), bola(0.11, '#d94f3d', -0.1, 0.98, 0.04), bola(0.11, '#8db662', 0.1, 0.98, 0.05), bola(0.11, '#f0a23c', 0, 1, -0.1),
+  ],
+  rakmewah: () => [
+    kotak(1.86, 2.2, 0.1, '#5b3421', 0, 0.12, -0.36), ...[-0.9, 0.9].map((x) => kotak(0.08, 2.2, 0.6, '#5b3421', x, 0.12, -0.12)), kotak(1.9, 0.12, 0.64, EMAS, 0, 0, -0.12), kotak(1.96, 0.12, 0.7, EMAS, 0, 2.32, -0.12),
+    ...[0.62, 1.18, 1.74].map((y) => kotak(1.76, 0.05, 0.54, EMAS, 0, y, -0.12)),
+    ...Array.from({ length: 9 }, (_, i) => kotak(0.13, 0.34 + (i % 3) * 0.04, 0.3, ['#8f2f3a', '#274b5e', '#2f8580'][i % 3], -0.7 + i * 0.17, 0.14, -0.12)),
+    tabung(0.07, 0.15, 0.32, '#e8f0f2', -0.5, 0.67, -0.1), tabung(0.15, 0.09, 0.26, EMAS, 0.05, 0.67, -0.1), tabung(0.07, 0.13, 0.36, '#2f8580', 0.55, 0.67, -0.1),
+    ...Array.from({ length: 8 }, (_, i) => kotak(0.13, 0.36 + (i % 2) * 0.05, 0.3, ['#c99258', '#44719b', '#8f2f3a', '#e8b23f'][i % 4], -0.35 + i * 0.16, 1.23, -0.12)), bola(0.15, EMAS, -0.62, 1.38, -0.1),
+    tabung(0.2, 0.1, 0.18, '#ffffff', -0.45, 1.79, -0.1), tabung(0.09, 0.14, 0.34, EMAS, 0.45, 1.79, -0.1),
+  ],
+  guci: () => [
+    kotak(0.56, 0.36, 0.56, MARMER), kotak(0.62, 0.06, 0.62, EMAS, 0, 0.36), tabung(0.27, 0.13, 0.34, '#f4f8fa', 0, 0.42, 0, 12), tabung(0.13, 0.27, 0.26, '#f4f8fa', 0, 0.76, 0, 12), tabung(0.18, 0.12, 0.12, EMAS, 0, 1.02, 0, 12),
+    tabung(0.276, 0.25, 0.09, '#2f6d9b', 0, 0.68, 0, 12), ...[[0, 0], [0.13, 0.06], [-0.12, 0.08], [0.02, -0.13]].map(([x, z], i) => bola(0.12, ['#f6a9b8', '#fff0cf', '#f28f79', '#c9a2dc'][i], x, 1.3 + (i % 2) * 0.1, z)),
+  ],
+  mancur: () => [
+    tabung(0.9, 0.96, 0.36, MARMER, 0, 0, 0, 16), tabung(0.97, 0.97, 0.06, EMAS, 0, 0.34, 0, 16), tabung(0.8, 0.8, 0.03, '#5fb0c0', 0, 0.38, 0, 16), tabung(0.12, 0.2, 0.75, MARMER, 0, 0.36, 0, 10), tabung(0.5, 0.16, 0.18, MARMER, 0, 1.05, 0, 14),
+    tabung(0.52, 0.52, 0.05, EMAS, 0, 1.2, 0, 14), tabung(0.44, 0.44, 0.03, '#8fd0da', 0, 1.23, 0, 14), tabung(0.03, 0.1, 0.55, '#d4f0f4', 0, 1.24, 0, 6),
+    ...Array.from({ length: 8 }, (_, i) => tabung(0.025, 0.05, 0.82, '#bfe6ec', Math.sin(i * 0.785) * 0.55, 0.4, Math.cos(i * 0.785) * 0.55, 5)),
+  ],
+  lampukristal: () => [
+    tabung(0.26, 0.32, 0.08, EMAS, 0, 0, 0, 12), tabung(0.045, 0.06, 1.75, EMAS, 0, 0.08), bola(0.1, EMAS, 0, 1.15, 0), kotak(0.72, 0.05, 0.05, EMAS, 0, 1.8), kotak(0.05, 0.05, 0.72, EMAS, 0, 1.8),
+    ...[[0.34, 0], [-0.34, 0], [0, 0.34], [0, -0.34], [0, 0]].flatMap(([x, z]) => [tabung(0.055, 0.055, 0.2, '#fff8e2', x, 1.85, z, 6), bola(0.075, '#ffdf8a', x, 2.12, z)]),
+    ...[[0.34, 0], [-0.34, 0], [0, 0.34], [0, -0.34]].map(([x, z]) => [new THREE.OctahedronGeometry(0.075).scale(1, 1.7, 1), '#cdeef5', x, 1.66, z]),
+  ],
   tikar: () => [kotak(1.8, 0.03, 1.7, '#d9b36c'), kotak(1.8, 0.032, 0.12, WARNA.bata, 0, 0, 0.6), kotak(1.8, 0.032, 0.12, WARNA.bata, 0, 0, -0.6)],
   karpet: () => [kotak(2.8, 0.04, 1.8, WARNA.toska), kotak(2.5, 0.045, 1.5, '#f3e2bd'), kotak(2.2, 0.05, 1.2, WARNA.toska), kotak(0.9, 0.055, 0.5, WARNA.emas)],
   kasur: () => [kotak(0.86, 0.22, 1.86, '#f6ecd6'), kotak(0.88, 0.08, 1.2, '#4d86b8', 0, 0.2, 0.32), kotak(0.6, 0.12, 0.34, '#ffffff', 0, 0.2, -0.68)],
@@ -99,6 +148,46 @@ export function buatRuang({ kanvas, saatPilih, saatUbah }) {
   // Petak (0,0) ada di sudut belakang kiri. Fungsi ini mengubah petak menjadi letak di ruangan.
   const keX = (x) => x - lebar / 2;
   const keZ = (z) => z - dalam / 2;
+  const tinggiDinding = () => (tahap === 4 ? TINGGI_ISTANA : TINGGI_BIASA);
+
+  // Pilar, lis emas, jendela tinggi, tirai, dan lampu gantung kristal.
+  function hiasIstana(bagian) {
+    const belakang = keZ(0);
+    const kiri = keX(0);
+    const t = TINGGI_ISTANA;
+    // Sudut pandangnya dari depan kanan, jadi yang dihias dua dinding yang terlihat.
+    const lis = (y, tebal, warna) => bagian.push(kotak(lebar, tebal, 0.08, warna, 0, y, belakang + 0.03), kotak(0.08, tebal, dalam, warna, kiri + 0.03, y, 0));
+    lis(0, 0.3, MARMER);
+    lis(0.3, 0.05, EMAS);
+    lis(1.05, 0.04, EMAS);
+    lis(t - 0.42, 0.06, EMAS);
+    lis(t - 0.16, 0.16, EMAS);
+    const pilar = (x, z) => bagian.push(
+      tabung(0.15, 0.17, t - 0.3, MARMER, x, 0.15, z, 12), tabung(0.24, 0.26, 0.18, EMAS, x, 0, z, 12), tabung(0.28, 0.18, 0.24, EMAS, x, t - 0.4, z, 12),
+    );
+    // Pilarnya menempel di dinding, di luar petak perabot.
+    for (let i = 0; i <= 4; i++) pilar(keX((lebar * i) / 4), belakang - 0.02);
+    for (let i = 1; i <= 3; i++) pilar(kiri - 0.02, keZ((dalam * i) / 3));
+    const jendela = (x, z, samping) => {
+      const k = (l, ti, d, w, y, geser = 0) => (samping ? kotak(d, ti, l, w, x, y, z + geser) : kotak(l, ti, d, w, x + geser, y, z));
+      bagian.push(k(1.42, 2.3, 0.06, EMAS, 1.2), k(1.22, 2.1, 0.08, '#ffeab8', 1.3), k(0.05, 2.1, 0.1, EMAS, 1.3), k(1.22, 0.05, 0.1, EMAS, 2.5));
+      for (const s of [-0.8, 0.8]) bagian.push(k(0.34, 2.75, 0.14, '#8f2f3a', 0.85, s), k(0.36, 0.09, 0.16, EMAS, 1.75, s));
+      bagian.push(k(2.1, 0.26, 0.17, '#8f2f3a', 3.5), k(2.1, 0.05, 0.18, EMAS, 3.46));
+    };
+    for (const i of [1, 3, 5, 7]) jendela(keX((lebar * i) / 8), belakang + 0.04, false);
+    for (const i of [1, 3, 5]) jendela(kiri + 0.04, keZ((dalam * i) / 6), true);
+    // Bingkai lantai dan lampu gantung di tengah ruangan.
+    bagian.push(
+      kotak(lebar + 0.5, 0.12, 0.12, EMAS, 0, -0.12, dalam / 2 + 0.16), kotak(0.12, 0.12, dalam + 0.5, EMAS, lebar / 2 + 0.16, -0.12, 0),
+      tabung(0.025, 0.025, 0.7, EMAS, 0.5, t - 0.45, -0.1, 5), tabung(0.62, 0.62, 0.06, EMAS, 0.5, t - 0.55, -0.1, 14), tabung(0.36, 0.36, 0.05, EMAS, 0.5, t - 0.24, -0.1, 12),
+    );
+    for (let i = 0; i < 10; i++) {
+      const s = i * 0.628;
+      const x = 0.5 + Math.sin(s) * 0.6;
+      const z = -0.1 + Math.cos(s) * 0.6;
+      bagian.push(tabung(0.04, 0.04, 0.16, '#fff8e2', x, t - 0.49, z, 5), bola(0.06, '#ffdf8a', x, t - 0.28, z), [new THREE.OctahedronGeometry(0.07).scale(1, 1.8, 1), '#cdeef5', x, t - 0.68, z]);
+    }
+  }
 
   function bangunRuang() {
     if (bangunan) {
@@ -106,9 +195,10 @@ export function buatRuang({ kanvas, saatPilih, saatUbah }) {
       bangunan.geometry.dispose();
     }
     const bagian = [kotak(lebar + 0.4, 0.3, dalam + 0.4, WARNA.kayuTua, 0, -0.32, 0)];
-    const lantai = [['#c79a62', '#bf9159'], ['#cfa069', '#c69660'], ['#e6d8bd', '#dccbaa'], ['#e6d8bd', '#dccbaa']][tahap];
+    const lantai = [['#c79a62', '#bf9159'], ['#cfa069', '#c69660'], ['#e6d8bd', '#dccbaa'], ['#e6d8bd', '#dccbaa'], ['#fbf7ee', '#dfe5e4']][tahap];
+    const TINGGI_DINDING = tinggiDinding();
     for (let i = 0; i < lebar; i++) for (let j = 0; j < dalam; j++) bagian.push(kotak(1, 0.02, 1, lantai[(i + j) % 2], keX(i + 0.5), -0.02, keZ(j + 0.5)));
-    const tembok = ['#c9a36c', '#c98f5c', '#fbeed3', '#f4e6cf'][tahap];
+    const tembok = ['#c9a36c', '#c98f5c', '#fbeed3', '#f4e6cf', '#f3ead6'][tahap];
     // Hanya dua dinding di belakang, supaya isinya terlihat.
     bagian.push(
       kotak(lebar + 0.4, TINGGI_DINDING, 0.2, tembok, 0, 0, keZ(0) - 0.1), kotak(0.2, TINGGI_DINDING, dalam, tembok, keX(0) - 0.1, 0, 0),
@@ -119,8 +209,9 @@ export function buatRuang({ kanvas, saatPilih, saatUbah }) {
       samping ? kotak(0.06, 1, 1.3, WARNA.kayu, x, 1.05, z) : kotak(1.3, 1, 0.06, WARNA.kayu, x, 1.05, z),
       samping ? kotak(0.08, 0.8, 1.1, '#ffe7ad', x, 1.15, z) : kotak(1.1, 0.8, 0.08, '#ffe7ad', x, 1.15, z),
     );
-    jendela(0, keZ(0) + 0.02, false);
-    if (tahap >= 2) jendela(keX(0) + 0.02, 0, true);
+    if (tahap === 4) hiasIstana(bagian);
+    else jendela(0, keZ(0) + 0.02, false);
+    if (tahap === 2 || tahap === 3) jendela(keX(0) + 0.02, 0, true);
     bangunan = new THREE.Mesh(rakit(bagian), bahan);
     scene.add(bangunan);
   }
@@ -152,7 +243,7 @@ export function buatRuang({ kanvas, saatPilih, saatUbah }) {
     // Menunduk dari depan kanan, supaya dua dinding ada di belakang. Layar tegak melihat lebih dari atas.
     const arah = new THREE.Vector3(0.5, rasio < 0.8 ? 1.12 : 0.8, 0.86).normalize();
     const pusat = new THREE.Vector3(0, 0.6, 0);
-    const sudut = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0, TINGGI_DINDING]
+    const sudut = [-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0, tinggiDinding()]
       .filter((y) => !y || x < 0 || z < 0).map((y) => new THREE.Vector3(x * (lebar / 2 + 0.3), y, z * (dalam / 2 + 0.3)))));
     kamera.clearViewOffset();
     // Mundur sampai semua sudut ruangan masuk layar.

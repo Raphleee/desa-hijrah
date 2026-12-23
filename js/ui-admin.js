@@ -9,6 +9,7 @@ export const tulisHadiah = (h) => [
   h.koin && `${Math.abs(h.koin)} koin`,
   h.bahan && `${h.bahan} bahan bangunan`,
   h.jumlah && barang(h.barang) && `${Math.abs(h.jumlah)} ${barang(h.barang).nama.toLowerCase()}`,
+  h.percepat && '1 percepat bangunan',
 ].filter(Boolean).join(', ');
 
 export function buatUiAdmin({ el, tetangga, ui }) {
@@ -16,7 +17,7 @@ export function buatUiAdmin({ el, tetangga, ui }) {
   let memuat = false;
   let ke = null; // 'semua' atau nomor rumah
   let yakin = null; // perintah yang menunggu persetujuan: { teks, tombol, jalan }
-  const kosong = () => ({ koin: '', bahan: '', barang: '', jumlah: '', pesan: '' });
+  const kosong = () => ({ koin: '', bahan: '', barang: '', jumlah: '', pesan: '', percepat: false });
   let isian = kosong();
   let namaBaru = '';
   let teksUmum = '';
@@ -77,7 +78,7 @@ export function buatUiAdmin({ el, tetangga, ui }) {
 
   function kirimHadiah(tarik) {
     const n = (t) => Number(t || 0);
-    const isi = { ke, tarik, koin: n(isian.koin), bahan: tarik ? 0 : n(isian.bahan), barang: isian.barang, jumlah: isian.barang ? n(isian.jumlah) : 0, pesan: isian.pesan };
+    const isi = { ke, tarik, percepat: !tarik && isian.percepat, koin: n(isian.koin), bahan: tarik ? 0 : n(isian.bahan), barang: isian.barang, jumlah: isian.barang ? n(isian.jumlah) : 0, pesan: isian.pesan };
     const rinci = tulisHadiah(isi);
     const nama = ke === 'semua' ? 'semua warga' : data.warga.find((w) => w.id === ke).nama;
     const jalan = () => jalankan('hadiah', isi, `${tarik ? 'Ditarik dari' : 'Terkirim ke'} ${nama}: ${rinci}.`, () => { isian = kosong(); });
@@ -105,6 +106,10 @@ export function buatUiAdmin({ el, tetangga, ui }) {
         angka('bahan-hadiah', 'Bahan bangunan', 'bahan', MAKS_BAHAN_HADIAH)),
       el('label', { for: 'barang-hadiah' }, 'Barang untuk Tasnya'), pilih,
       isian.barang && angka('jumlah-hadiah', 'Jumlah barang', 'jumlah', MAKS_JUMLAH),
+      el('button', {
+        type: 'button', kelas: 'pilih', id: 'percepat-hadiah', 'aria-pressed': String(isian.percepat),
+        klik: () => { isian.percepat = !isian.percepat; ui.gambar('percepat-hadiah'); },
+      }, 'Sertakan 1 percepat bangunan (bangunan langsung jadi)'),
       el('label', { for: 'pesan-hadiah' }, 'Pesan (boleh kosong)'), pesan,
       el('button', { type: 'submit', kelas: 'utama lebar', id: 'kirim-hadiah' }, 'Kirim'),
       ke !== 'semua' && el('button', { type: 'button', kelas: 'tombol-teks', id: 'tarik-hadiah', klik: () => { if (formulir.reportValidity()) kirimHadiah(true); } }, 'Tarik koin atau barang ini'));

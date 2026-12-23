@@ -2,7 +2,8 @@
 // Tokoh sengaja dibuat tanpa wajah.
 
 import * as THREE from 'three';
-import { WARNA_BAJU, diDarat, diJembatanTaman } from './pilihan.js';
+import { RUPA_AWAL, diDarat, diJembatanTaman } from './pilihan.js';
+import { bentukBadan } from './rupa.js';
 import { GERAK, GERAK_KERJA, LAMA_KERJA } from './usaha.js';
 
 /* ---------- Peta: kotak-kotak kecil, boleh dilewati atau tidak ---------- */
@@ -185,27 +186,18 @@ const LANGKAH_MAKS = 0.45; // sekali geser tidak boleh melompati rintangan tipis
 const SERONG = [0, 0.4, 0.8, 1.2, 1.6, 2]; // sudut menghindar, dalam radian
 const PANDANG = 0.6; // jarak yang diperiksa di depan tokoh
 const TINGGI_SADEL = 0.34;
-const KULIT = '#d9a06f';
+
 const bahan = (warna) => new THREE.MeshLambertMaterial({ color: warna, flatShading: true });
 
 // Bentuk dan bahan yang sama untuk semua tokoh cukup dibuat sekali.
 let bersama = null;
 function bagianBersama() {
-  const tabung = (a, b, t, sisi = 9) => new THREE.CylinderGeometry(a, b, t, sisi).translate(0, t / 2, 0);
   bersama ??= {
-    kulit: bahan(KULIT),
+    warnaTitik: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
     gelap: bahan('#2c3a42'),
     bayangan: new THREE.MeshBasicMaterial({ color: '#16281f', transparent: true, opacity: 0.3, depthWrite: false }),
     kaki: new THREE.BoxGeometry(0.15, 0.44, 0.19).translate(0, -0.2, 0.01),
-    lengan: new THREE.BoxGeometry(0.13, 0.46, 0.15).translate(0, -0.2, 0),
-    tangan: new THREE.IcosahedronGeometry(0.085),
-    badanPeci: tabung(0.22, 0.31, 0.72),
-    kepalaPeci: new THREE.IcosahedronGeometry(0.26, 1),
-    peci: tabung(0.23, 0.25, 0.19, 12),
-    gamis: tabung(0.22, 0.42, 0.98),
-    kerudungBawah: tabung(0.16, 0.37, 0.4),
-    kerudungAtas: new THREE.IcosahedronGeometry(0.31, 1),
-    wajah: new THREE.IcosahedronGeometry(0.22, 1).scale(1, 1.08, 0.8),
+
     lingkaran: new THREE.CircleGeometry(0.48, 16).rotateX(-Math.PI / 2),
   };
   return bersama;
@@ -406,10 +398,8 @@ function poseKerja(id, alat, t, waktu, kaki, lengan) {
 // Satu tokoh: tampilan dan ayunan langkahnya. Dipakai pengunjung dan warga lain.
 export function buatBadan() {
   const b = bagianBersama();
-  const { kulit, gelap } = b;
+  const { gelap, warnaTitik } = b;
   const grup = new THREE.Group();
-  const baju = bahan(WARNA_BAJU[0].kode);
-  const kain = bahan('#ffffff');
   const benda = (bentuk, warna, x = 0, y = 0, z = 0, induk = grup) => {
     const m = new THREE.Mesh(bentuk, warna);
     m.position.set(x, y, z);
@@ -419,23 +409,9 @@ export function buatBadan() {
 
   // Kaki dan lengan berporos di pangkalnya supaya bisa berayun.
   const kaki = [-0.12, 0.12].map((x) => benda(b.kaki, gelap, x, 0.44));
-  const lengan = [-0.31, 0.31].map((x) => {
-    const l = benda(b.lengan, baju, x, 1.02);
-    benda(b.tangan, kulit, 0, -0.46, 0, l);
-    return l;
-  });
-
-  const peci = new THREE.Group();
-  benda(b.badanPeci, baju, 0, 0.38, 0, peci);
-  benda(b.kepalaPeci, kulit, 0, 1.33, 0, peci);
-  benda(b.peci, gelap, 0, 1.43, 0, peci);
-
-  const kerudung = new THREE.Group();
-  benda(b.gamis, baju, 0, 0.12, 0, kerudung);
-  benda(b.kerudungBawah, kain, 0, 0.84, 0, kerudung);
-  benda(b.kerudungAtas, kain, 0, 1.34, -0.04, kerudung);
-  benda(b.wajah, kulit, 0, 1.32, 0.13, kerudung);
-  grup.add(peci, kerudung);
+  const awal = bentukBadan(RUPA_AWAL);
+  const lengan = [-0.31, 0.31].map((x) => benda(awal.lengan, warnaTitik, x, 1.02));
+  const tubuh = benda(awal.badan, warnaTitik);
 
   const bayangan = benda(b.lingkaran, b.bayangan, 0, 0.17);
   bayangan.renderOrder = 1;
@@ -482,17 +458,10 @@ export function buatBadan() {
       punyaSepeda = nilai;
       pasangAlat();
     },
-    lepas() {
-      baju.dispose();
-      kain.dispose();
-    },
-
-    aturRupa({ jenis, baju: nomor }) {
-      peci.visible = jenis === 'peci';
-      kerudung.visible = !peci.visible;
-      baju.color.set(WARNA_BAJU[nomor].kode);
-      // Kerudung memakai warna baju yang lebih muda.
-      kain.color.set(WARNA_BAJU[nomor].kode).lerp(new THREE.Color('#ffffff'), 0.55);
+    aturRupa(rupa) {
+      const bentuk = bentukBadan(rupa);
+      tubuh.geometry = bentuk.badan;
+      for (const l of lengan) l.geometry = bentuk.lengan;
     },
 
     // Memutar badan dan mengayunkan langkah. Mengembalikan true selama masih terlihat bergerak.

@@ -6,13 +6,36 @@ export const TAHAP_RUMAH = [
   { nama: 'Rumah kayu', bahan: 6 },
   { nama: 'Rumah bata', bahan: 15 },
   { nama: 'Lantai dua', bahan: 30 },
+  { nama: 'Istana', bahan: 0, khusus: true }, // hanya untuk admin, diperiksa server
 ];
+// Tahap yang bisa dibangun warga biasa.
+export const TAHAP_WARGA = TAHAP_RUMAH.filter((t) => !t.khusus);
 
 // Pelengkap rumah. "syarat" adalah nomor tahap rumah yang harus sudah jadi.
 export const TAMBAHAN = [
-  { id: 'taman', nama: 'Taman dan pagar', bahan: 5, syarat: 1 },
-  { id: 'buah', nama: 'Kebun buah', bahan: 12, syarat: 2 },
+  { id: 'taman', nama: 'Taman dan pagar', bahan: 5, syarat: 1, guna: 'Menambah kenyamanan rumah.' },
+  { id: 'buah', nama: 'Kebun buah', bahan: 12, syarat: 2, guna: 'Menambah kenyamanan, dan berbuah 2 tiap hari.' },
 ];
+
+// Yang dihasilkan halaman rumah, sekali sehari saat rumah dirawat.
+export const HASIL_HALAMAN = { ayam: { telur: 2 }, ikan: { ikan: 3 }, sumur: { padi: 2 }, buah: { buah: 2 } };
+export function hasilHalaman({ ragam, tambahan }) {
+  const hasil = {};
+  for (const id of [...ragam, ...tambahan]) for (const [b, n] of Object.entries(HASIL_HALAMAN[id] ?? {})) hasil[b] = (hasil[b] ?? 0) + n;
+  return hasil;
+}
+
+/* ---------- Desa yang membesar ---------- */
+
+// Tingkat desa mengikuti jumlah rumah warga. Gedung dan lahannya bertambah sendiri.
+export const TINGKAT_DESA = [
+  { nama: 'Dusun', mulai: 0, tampak: 'Rumah dan kebun di pulau perumahan.' },
+  { nama: 'Desa', mulai: 25, tampak: 'Lahan baru dibuka di seberang laut, lengkap dengan rumah-rumahnya.' },
+  { nama: 'Desa Maju', mulai: 100, tampak: 'Jalan perumahan diaspal, dan deretan ruko mulai berdiri.' },
+  { nama: 'Kota Kecil', mulai: 300, tampak: 'Gedung bertingkat dan lampu kota.' },
+  { nama: 'Kota', mulai: 1000, tampak: 'Menara tinggi di tengah kota.' },
+];
+export const tingkatDesa = (penduduk) => TINGKAT_DESA.findLastIndex((t) => penduduk >= t.mulai);
 
 /* ---------- Koin dan Pasar ---------- */
 
@@ -23,20 +46,21 @@ export const KOIN_SAPA = 2; // sekali sehari, setelah menyapa warga yang sedang 
 // Barang di Pasar. Dinding dan bentuk atap dipakai satu per satu, hiasan boleh semuanya.
 // "syarat" adalah nomor tahap rumah yang harus sudah jadi.
 export const PASAR = [
+  // "guna" ditampilkan di Pasar dan setelah membeli.
   { id: 'cat-biru', jenis: 'dinding', nama: 'Cat biru langit', harga: 30, syarat: 2, warna: '#a9cfe0' },
   { id: 'cat-hijau', jenis: 'dinding', nama: 'Cat hijau daun', harga: 30, syarat: 2, warna: '#b5d6a0' },
   { id: 'cat-persik', jenis: 'dinding', nama: 'Cat persik', harga: 30, syarat: 2, warna: '#f3bfa0' },
   { id: 'batu', jenis: 'dinding', nama: 'Batu alam', harga: 60, syarat: 2, warna: '#c3bcaa' },
   { id: 'pelana', jenis: 'bentuk', nama: 'Atap pelana', harga: 45, syarat: 1 },
   { id: 'joglo', jenis: 'bentuk', nama: 'Atap joglo', harga: 80, syarat: 1 },
-  { id: 'lampu', jenis: 'hiasan', nama: 'Lampu halaman', harga: 25, syarat: 0 },
-  { id: 'sumur', jenis: 'hiasan', nama: 'Sumur', harga: 40, syarat: 0 },
-  { id: 'ayam', jenis: 'hiasan', nama: 'Kandang ayam', harga: 50, syarat: 0 },
-  { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0 },
+  { id: 'lampu', jenis: 'hiasan', nama: 'Lampu halaman', harga: 25, syarat: 0, guna: 'Menyala saat malam. Rumah lebih nyaman.' },
+  { id: 'sumur', jenis: 'hiasan', nama: 'Sumur', harga: 40, syarat: 0, guna: 'Mengairi halaman: 2 padi tiap hari.' },
+  { id: 'ayam', jenis: 'hiasan', nama: 'Kandang ayam', harga: 50, syarat: 0, guna: 'Bertelur: 2 telur tiap hari.' },
+  { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0, guna: 'Panen 3 ikan tiap hari.' },
   // Buatan warga di Bengkel, tidak dijual di toko.
-  { id: 'sepeda', jenis: 'kendaraan', nama: 'Sepeda', harga: 60, syarat: 0 },
-  { id: 'bangku', jenis: 'hiasan', nama: 'Bangku kayu', buatan: true, syarat: 0 },
-  { id: 'lampion', jenis: 'hiasan', nama: 'Lampion mutiara', buatan: true, syarat: 0 },
+  { id: 'sepeda', jenis: 'kendaraan', nama: 'Sepeda', harga: 60, syarat: 0, guna: 'Berkeliling lebih cepat.' },
+  { id: 'bangku', jenis: 'hiasan', nama: 'Bangku kayu', buatan: true, syarat: 0, guna: 'Tempat bersantai. Rumah lebih nyaman.' },
+  { id: 'lampion', jenis: 'hiasan', nama: 'Lampion mutiara', buatan: true, syarat: 0, guna: 'Menghias malam. Rumah lebih nyaman.' },
 ];
 export const JENIS_BARANG = [
   { id: 'kendaraan', nama: 'Kendaraan', asli: null },
@@ -146,8 +170,29 @@ export function diDermaga(x, z) {
 }
 
 export const JENIS_TOKOH = [
-  { id: 'peci', nama: 'Berpeci' },
-  { id: 'kerudung', nama: 'Berkerudung' },
+  { id: 'peci', nama: 'Peci' },
+  { id: 'sorban', nama: 'Sorban' },
+  { id: 'blangkon', nama: 'Blangkon' },
+  { id: 'caping', nama: 'Caping' },
+  { id: 'topi', nama: 'Topi' },
+  { id: 'santai', nama: 'Rambut rapi' },
+  { id: 'kerudung', nama: 'Kerudung', putri: true },
+  { id: 'khimar', nama: 'Khimar', putri: true },
+  { id: 'pasmina', nama: 'Pasmina', putri: true },
+];
+
+export const WARNA_KULIT = [
+  { nama: 'Sawo matang', kode: '#d9a06f' },
+  { nama: 'Kuning langsat', kode: '#f0c9a0' },
+  { nama: 'Cokelat', kode: '#b0764a' },
+  { nama: 'Gelap', kode: '#7d5134' },
+];
+
+export const AKSESORI = [
+  { id: 'tanpa', nama: 'Tanpa' },
+  { id: 'ransel', nama: 'Ransel' },
+  { id: 'sarung', nama: 'Sarung' },
+  { id: 'syal', nama: 'Syal' },
 ];
 
 export const WARNA_BAJU = [
@@ -156,6 +201,11 @@ export const WARNA_BAJU = [
   { nama: 'Biru', kode: '#4d86b8' },
   { nama: 'Ungu', kode: '#8d6bb0' },
   { nama: 'Putih', kode: '#f7f1e3' },
+  { nama: 'Hijau', kode: '#4f9a63' },
+  { nama: 'Hitam', kode: '#33383d' },
+  { nama: 'Merah muda', kode: '#e597a6' },
+  { nama: 'Biru tua', kode: '#2c4a73' },
+  { nama: 'Cokelat', kode: '#8b5e3c' },
 ];
 
 export const WARNA_ATAP = [
@@ -166,4 +216,18 @@ export const WARNA_ATAP = [
   { nama: 'Ungu', kode: '#7f629f' },
 ];
 
-export const RUPA_AWAL = { jenis: 'peci', baju: 0, atap: 0 };
+export const RUPA_AWAL = { jenis: 'peci', baju: 0, atap: 0, kulit: 0, aksesori: 'tanpa' };
+
+// Rupa yang tidak lengkap atau tidak dikenal diganti bawaannya, supaya data lama tetap bisa dipakai.
+export function rapikanRupa(r) {
+  const nomor = (n, daftar) => (Number.isInteger(n) && daftar[n] ? n : 0);
+  return {
+    jenis: JENIS_TOKOH.some((j) => j.id === r?.jenis) ? r.jenis : RUPA_AWAL.jenis,
+    baju: nomor(r?.baju, WARNA_BAJU),
+    atap: nomor(r?.atap, WARNA_ATAP),
+    kulit: nomor(r?.kulit, WARNA_KULIT),
+    aksesori: AKSESORI.some((a) => a.id === r?.aksesori) ? r.aksesori : RUPA_AWAL.aksesori,
+  };
+}
+// Halaman versi lama hanya mengenal dua jenis tokoh dan lima warna baju.
+export const rupaLama = ({ jenis, baju }) => ({ jenis: JENIS_TOKOH.find((j) => j.id === jenis)?.putri ? 'kerudung' : 'peci', baju: baju % 5 });

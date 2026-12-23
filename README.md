@@ -99,6 +99,21 @@ Aturan penulisan:
 - Data yang salah dilewati, dan alasannya tampil di popup terkait. Desa tetap terbuka.
 - `musimAktif` disiapkan untuk versi 2 dan belum berpengaruh.
 
+## Rumah, barang, dan kebutuhan
+
+- Tiap barang punya guna. Tas menyebutkan asal dan gunanya, dan setelah membeli muncul kotak yang memberi tahu barangnya ada di mana.
+- Tiap hari rumah punya 2 kebutuhan, misalnya beras untuk dapur. Memenuhinya memberi koin dan 1 tenaga.
+- Sekali sehari rumah bisa dirawat. Makin nyaman isinya, makin banyak tenaganya (paling banyak 5). Kandang ayam, kolam ikan, sumur, dan kebun buah menghasilkan barang.
+- Istana hanya untuk rumah admin, dan server menolaknya dari rumah lain.
+
+## Tingkat desa
+
+Desa tumbuh sendiri menurut jumlah rumah warga: Desa (25), Desa Maju (100), Kota Kecil (300), Kota (1000). Angkanya ada di `TINGKAT_DESA` dalam `js/pilihan.js`. Admin bisa melihat contohnya dari popup rumahnya.
+
+## Panel dukungan
+
+Tombol hati membuka panel Subscribe. Untuk menampilkan Saweria, isi `linkSaweria` di `data/konfigurasi.json`, misalnya `"https://saweria.co/namakamu"`. Kalau kosong, tombolnya tidak tampil. Dukungan tidak memengaruhi permainan.
+
 ## Tamu dan warga
 
 - Tamu bisa berkeliling, menonton cerita, menjawab sapaan, dan melihat rumah warga.
@@ -114,6 +129,8 @@ Dibuka dari popup rumahmu atau Balai Warga, juga dari HP. Hanya rumah yang ditan
 - Memberi koin (sampai 5000), bahan bangunan (sampai 60), atau barang gudang (sampai 99) ke rumahmu sendiri, satu warga, atau semua warga. Koin dan barang juga bisa ditarik kembali. Warga selalu diberi tahu. Warga yang sedang online menerimanya dalam beberapa detik, yang lain saat membuka desa.
 - Mengganti nama rumah yang tidak pantas, menghapus rumah, menulis pengumuman di Papan Kabar, membaca Kotak Saran, dan melihat ringkasan desa.
 - Setiap perintah dicatat di bagian "Catatan perintah admin" selama setahun.
+
+Di popup rumah admin ada "Alat admin untuk rumahmu": jadikan istana, ganti tahap rumah, pasang atau lepas semua dekor, dan menyelesaikan bangunan seketika. Barang Pasar dan perabot gratis untuk admin. Warga lain bisa diberi hadiah "percepat bangunan".
 
 Menunjuk atau mencabut admin hanya bisa dari laptop: klik dua kali `server/kelola-warga.cmd`, lalu ketik `admin` dan nomor rumahnya, misalnya `admin 5`. Hak admin menempel di rumah, jadi ikut pindah kalau rumahnya dipulihkan dengan kode pemulihan. Jangan bagikan kode pemulihan rumah admin.
 
@@ -182,6 +199,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/alam.js` | Langit, laut, bukit, pulau kecil, dan perahu |
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
+| `js/rupa.js` | Bentuk badan dan pakaian tokoh |
+| `js/kota.js` | Bagian kota yang tumbuh menurut jumlah warga |
 | `js/ui-admin.js` | Menu Admin |
 | `server/admin.mjs` | Pemeriksa dan pelaksana perintah admin |
 | `server/kelola-warga.mjs` | Alat admin di laptop: menunjuk admin, ringkasan, Kotak Saran, ganti nama, atau hapus rumah |

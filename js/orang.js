@@ -31,7 +31,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik, arahKerja)
   function buang(id) {
     const o = semua.get(id);
     scene.remove(o.badan.grup);
-    o.badan.lepas();
+
     buangLabel(o.label);
     semua.delete(id);
   }

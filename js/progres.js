@@ -2,9 +2,7 @@
 // Aturan utamanya: yang sudah didapat atau dibangun tidak pernah berkurang sendiri.
 
 import { KOIN_SULIT } from './usaha.js';
-import {
-  JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAMBAHAN, WARNA_ATAP, WARNA_BAJU, rapikanRagam,
-} from './pilihan.js';
+import { JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAHAP_WARGA, TAMBAHAN, rapikanRagam, rapikanRupa } from './pilihan.js';
 
 const KUNCI = 'desa-hijrah-progres-v1';
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,6 +12,7 @@ const kosong = () => ({
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
   hadiah: 0, // nomor hadiah admin terakhir yang sudah diterima
+  percepat: 0, // hadiah "selesaikan sekarang" yang belum dipakai
   rakitan: 0, // bahan rakitan Bengkel yang sudah masuk ke "bahan"
   koin: 0, // seluruh koin yang pernah didapat dari kegiatan. Sisa koinnya dihitung server.
   punya: [], // id barang yang sudah dibeli
@@ -54,6 +53,7 @@ export function rapikan(m) {
   hasil.sapaan = tanggal(m.sapaan);
   hasil.bahan = bilangan(m.bahan);
   hasil.hadiah = bilangan(m.hadiah);
+  hasil.percepat = bilangan(m.percepat);
   hasil.rakitan = bilangan(m.rakitan);
   hasil.koin = bilangan(m.koin);
   if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
@@ -72,10 +72,7 @@ export function rapikan(m) {
   if (Array.isArray(m.tambahan)) hasil.tambahan = TAMBAHAN.map((t) => t.id).filter((id) => m.tambahan.includes(id));
   const dikenal = m.bangun?.id === 'rumah' || TAMBAHAN.some((t) => t.id === m.bangun?.id);
   if (dikenal && tanggal(m.bangun.tanggal)) hasil.bangun = { id: m.bangun.id, tanggal: m.bangun.tanggal };
-  const r = m.rupa;
-  if (JENIS_TOKOH.some((j) => j.id === r?.jenis) && WARNA_BAJU[r.baju] && WARNA_ATAP[r.atap]) {
-    hasil.rupa = { jenis: r.jenis, baju: r.baju, atap: r.atap };
-  }
+  if (JENIS_TOKOH.some((j) => j.id === m.rupa?.jenis)) hasil.rupa = rapikanRupa(m.rupa);
   return hasil;
 }
 
@@ -84,6 +81,14 @@ export function rapikan(m) {
 export function bagianTitipan(m) {
   const { cahaya, sapaan, dibuka, ...titipan } = rapikan(m);
   return titipan;
+}
+
+function bangunanSah({ rumah, tambahan, ragam }) {
+  return {
+    rumah: Math.max(0, Math.min(TAHAP_RUMAH.length - 1, rumah)),
+    tambahan: TAMBAHAN.map((t) => t.id).filter((id) => tambahan.includes(id)),
+    ragam: rapikanRagam(ragam),
+  };
 }
 
 export function buatProgres() {
@@ -119,7 +124,17 @@ export function buatProgres() {
   // Nama dan harga bangunan. null kalau rumah sudah di tahap terakhir.
   function rincian(id) {
     if (id !== 'rumah') return TAMBAHAN.find((t) => t.id === id);
-    return TAHAP_RUMAH[data.rumah + 1] ?? null;
+    return TAHAP_WARGA[data.rumah + 1] ?? null;
+  }
+
+  function selesaikan() {
+    const { id } = data.bangun;
+    const nama = rincian(id)?.nama ?? null;
+    if (id === 'rumah') data.rumah = Math.max(data.rumah, Math.min(TAHAP_WARGA.length - 1, data.rumah + 1));
+    else if (!data.tambahan.includes(id)) data.tambahan.push(id);
+    data.bangun = null;
+    simpan();
+    return nama;
   }
 
   return {
@@ -127,6 +142,7 @@ export function buatProgres() {
     get bahan() { return data.bahan; },
     get koinTotal() { return data.koin; },
     get hadiah() { return data.hadiah; },
+    get percepat() { return data.percepat; },
     get sulit() { return jawabanHariIni('sulit'); },
     get gua() { return jawabanHariIni('gua'); },
     get punya() { return data.punya; },
@@ -222,7 +238,10 @@ export function buatProgres() {
     terimaHadiah(daftar) {
       const baru = daftar.filter((h) => h.id > data.hadiah);
       if (!baru.length) return baru;
-      for (const h of baru) data.bahan += Number.isSafeInteger(h.bahan) && h.bahan > 0 ? h.bahan : 0;
+      for (const h of baru) {
+        data.bahan += Number.isSafeInteger(h.bahan) && h.bahan > 0 ? h.bahan : 0;
+        if (h.percepat === true) data.percepat += 1;
+      }
       data.hadiah = Math.max(...baru.map((h) => h.id));
       simpan();
       return baru;
@@ -286,13 +305,21 @@ export function buatProgres() {
     // Dipanggil saat desa dibuka. Mengembalikan nama bangunan yang baru jadi, atau null.
     terimaBangunan() {
       if (!data.bangun || hariIni(data.bangun.tanggal)) return null;
-      const { id } = data.bangun;
-      const nama = rincian(id)?.nama ?? null;
-      if (id === 'rumah') data.rumah = Math.min(TAHAP_RUMAH.length - 1, data.rumah + 1);
-      else if (!data.tambahan.includes(id)) data.tambahan.push(id);
-      data.bangun = null;
+      return selesaikan();
+    },
+
+    // Menyelesaikan bangunan sekarang juga. Warga memakai satu hadiah percepat, admin gratis.
+    percepatBangunan(gratis) {
+      if (!data.bangun || (!gratis && !data.percepat)) return null;
+      if (!gratis) data.percepat -= 1;
+      return selesaikan();
+    },
+
+    // Alat admin: mengganti tahap rumah dan memasang pelengkap tanpa bahan.
+    aturBangunan({ rumah = data.rumah, tambahan = data.tambahan, ragam = data.ragam }) {
+      data = { ...data, ...bangunanSah({ rumah, tambahan, ragam }) };
+      if (data.bangun && (data.bangun.id === 'rumah' ? rumah >= TAHAP_WARGA.length - 1 : data.tambahan.includes(data.bangun.id))) data.bangun = null;
       simpan();
-      return nama;
     },
 
     reset() {

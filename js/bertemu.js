@@ -57,9 +57,9 @@ export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDi
     const kirim = titik;
     titik = [];
     const [x, z] = akhir;
-    const { jenis, baju } = rupa();
+    const { jenis, baju, kulit, aksesori } = rupa();
     try {
-      const hasil = await tetangga.hadir({ x, z, titik: kirim, blok: blok() ?? 0, jenis, baju, ...dunia.gaya() }, !sembunyi);
+      const hasil = await tetangga.hadir({ x, z, titik: kirim, blok: blok() ?? 0, jenis, baju, kulit, aksesori, versi: 2, ...dunia.gaya() }, !sembunyi);
       if (nomor !== putaran) return;
       gagal = 0;
       pasang(hasil.warga, hasil.online);

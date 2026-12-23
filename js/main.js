@@ -1018,8 +1018,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       mintaGambar();
     },
     aturKebun: desa.aturKebun,
-    aturKampung(rumah, blok) {
+    aturKampung(rumah, blok, penduduk = 0) {
       desa.aturKampung(rumah);
+      desa.aturPenduduk(penduduk);
       labelKampung.isi.textContent = blok ? `Perumahan · Blok ${blok}` : 'Perumahan Warga';
       labelKampung.lebar = labelKampung.tombol.offsetWidth || labelKampung.lebar;
       labelTetangga.forEach((l, i) => {

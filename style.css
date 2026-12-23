@@ -268,7 +268,7 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .rincian dt { font-weight: 700; }
 .rincian dd { margin: 2px 0 0 12px; }
 .rincian dd + dt { margin-top: 8px; }
-.rincian .aksi { justify-content: flex-start; max-width: none; margin-top: 14px; }
+:is(.rincian, #baru-dibeli) .aksi { justify-content: flex-start; max-width: none; margin-top: 14px; }
 .rincian .pilih { background: var(--kertas); }
 
 /* Pesanan yang sedang diantar. */
@@ -364,6 +364,11 @@ h3 { margin: 0 0 8px; font-size: 1.02rem; }
 
 ul, ol { margin: 0; padding: 0; list-style: none; }
 
+a.utama, a.pilih { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border-radius: 14px; font-weight: 700; text-decoration: none; }
+a.pilih { color: var(--tinta); }
+#tombol-dukung { min-width: 48px; margin-left: auto; padding: 0 12px; line-height: 0; }
+a.subscribe { background: #c4302b; color: #fff; }
+h4 { margin: 14px 0 6px; font-size: 1rem; }
 .pilihan { display: grid; gap: 8px; }
 .pilih { padding: 12px 16px; background: var(--krem); text-align: left; }
 .pilih[aria-pressed="true"] { background: var(--toska); color: #fff; }

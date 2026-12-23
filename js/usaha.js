@@ -4,7 +4,7 @@
 export const TENAGA_HARIAN = 10; // tenaga penuh lagi tiap ganti hari
 export const TENAGA_BEKAL = 5;
 // Makanan dan tenaga yang ditambahkannya.
-export const MAKANAN = { bekal: TENAGA_BEKAL, beras: 2, 'ikan-asin': 2 };
+export const MAKANAN = { bekal: TENAGA_BEKAL, beras: 2, 'ikan-asin': 2, telur: 1, buah: 1 };
 export const MAKAN_SEHARI = 3;
 export const BONUS_DAPUR = 1; // tambahan tiap makan kalau ada Dapur di dalam rumah
 // Barang yang dirakit menjadi bahan bangunan untuk memperbesar rumah.
@@ -22,6 +22,8 @@ export const BARANG = [
   { id: 'kayu', nama: 'Kayu', beli: 1 },
   { id: 'bijih', nama: 'Bijih besi', beli: 1 },
   { id: 'mutiara', nama: 'Mutiara', beli: 6 },
+  { id: 'telur', nama: 'Telur', beli: 2 },
+  { id: 'buah', nama: 'Buah', beli: 2 },
   { id: 'beras', nama: 'Beras', beli: 4, jual: 10, olahan: true },
   { id: 'ikan-asin', nama: 'Ikan asin', beli: 4, jual: 10, olahan: true },
   { id: 'papan', nama: 'Papan', beli: 4, jual: 10, olahan: true },
@@ -69,6 +71,30 @@ export function hasilKerja(tempat, { profesi, pas, perkakas }) {
   const cocok = PROFESI.find((p) => p.id === profesi)?.tempat.includes(tempat.id) ?? false;
   if (tempat.tenaga > 1) return cocok ? 2 : 1; // mutiara langka, tidak ditambah
   return (cocok ? 2 : 1) + (pas ? 1 : 0) + (perkakas ? 1 : 0);
+}
+
+/* ---------- Kebutuhan rumah ---------- */
+
+// Tiap rumah mendapat dua kebutuhan sehari, dipilih server. Jangan mengubah "id" yang sudah ada.
+export const TENAGA_KEBUTUHAN = 1;
+export const KEBUTUHAN = [
+  { id: 'nasi', barang: 'beras', jumlah: 1, koin: 14, cerita: 'Beras di dapur habis. Isi lagi untuk makan sekeluarga.' },
+  { id: 'lauk', barang: 'ikan-asin', jumlah: 1, koin: 14, cerita: 'Belum ada lauk untuk makan malam.' },
+  { id: 'atap', barang: 'papan', jumlah: 1, koin: 14, cerita: 'Ada papan atap yang lapuk. Ganti sebelum hujan.' },
+  { id: 'pagar', barang: 'besi', jumlah: 1, koin: 14, cerita: 'Engsel pintu depan berkarat dan perlu besi baru.' },
+  { id: 'tungku', barang: 'kayu', jumlah: 3, koin: 7, cerita: 'Kayu bakar untuk tungku tinggal sedikit.' },
+  { id: 'ternak', barang: 'padi', jumlah: 3, koin: 7, cerita: 'Ayam tetangga dititipkan di rumahmu dan butuh pakan.' },
+  { id: 'tamu', barang: 'bekal', jumlah: 1, koin: 20, cerita: 'Ada tamu dari jauh. Siapkan hidangan untuknya.' },
+  { id: 'jenguk', barang: 'buah', jumlah: 2, koin: 9, cerita: 'Tetanggamu sakit. Bawakan buah saat menjenguk.' },
+  { id: 'sarapan', barang: 'telur', jumlah: 2, koin: 9, cerita: 'Telur untuk sarapan besok belum ada.' },
+  { id: 'ikan', barang: 'ikan', jumlah: 3, koin: 7, cerita: 'Tetangga mengajak bakar ikan bersama nanti sore.' },
+];
+export const KEBUTUHAN_SEHARI = 2;
+// Dua kebutuhan yang selalu berbeda, tetap sama sepanjang hari itu.
+export function kebutuhanUntuk(rumah, hari) {
+  const n = KEBUTUHAN.length;
+  const a = (rumah * 7 + hari * 3) % n;
+  return [KEBUTUHAN[a], KEBUTUHAN[(a + 1 + ((rumah + hari) % (n - 1))) % n]];
 }
 
 /* ---------- Hadiah dari admin, untuk sekali kirim ---------- */
@@ -133,23 +159,43 @@ export const GERAK = [
 // Ukuran dalam petak lantai [lebar, dalam]. "harga" dibayar koin, "bahan" dibuat dari isi gudang.
 // "alas" boleh ditimpa perabot lain. "syarat" adalah tahap rumah.
 export const PERABOT = [
+  // "nyaman" adalah nilai kenyamanannya, 1 kalau tidak ditulis.
   { id: 'tikar', nama: 'Tikar', ukuran: [2, 2], harga: 12, alas: true },
   { id: 'karpet', nama: 'Karpet', ukuran: [3, 2], harga: 35, alas: true, syarat: 1 },
-  { id: 'kasur', nama: 'Kasur', ukuran: [1, 2], harga: 25 },
-  { id: 'ranjang', nama: 'Ranjang besar', ukuran: [2, 2], bahan: { papan: 5 }, syarat: 1 },
+  { id: 'kasur', nama: 'Kasur', ukuran: [1, 2], harga: 25, nyaman: 2 },
+  { id: 'ranjang', nama: 'Ranjang besar', ukuran: [2, 2], bahan: { papan: 5 }, syarat: 1, nyaman: 2 },
   { id: 'kursi', nama: 'Kursi', ukuran: [1, 1], bahan: { papan: 1 } },
   { id: 'meja', nama: 'Meja', ukuran: [2, 1], bahan: { papan: 2 } },
-  { id: 'sofa', nama: 'Sofa', ukuran: [2, 1], harga: 50, syarat: 1 },
+  { id: 'sofa', nama: 'Sofa', ukuran: [2, 1], harga: 50, syarat: 1, nyaman: 2 },
   { id: 'lemari', nama: 'Lemari', ukuran: [2, 1], bahan: { papan: 4 }, syarat: 1 },
   { id: 'rak', nama: 'Rak buku', ukuran: [2, 1], bahan: { papan: 3 } },
   { id: 'kompor', nama: 'Dapur', ukuran: [2, 1], bahan: { besi: 3, papan: 1 }, syarat: 1, guna: `Tiap makan menambah ${BONUS_DAPUR} tenaga lagi` },
   { id: 'laptop', nama: 'Meja belajar', ukuran: [2, 1], harga: 70, syarat: 2 },
   { id: 'lampu', nama: 'Lampu berdiri', ukuran: [1, 1], bahan: { besi: 1 } },
   { id: 'tanaman', nama: 'Tanaman pot', ukuran: [1, 1], harga: 10 },
-  { id: 'akuarium', nama: 'Akuarium', ukuran: [2, 1], bahan: { mutiara: 2, besi: 1 }, syarat: 2 },
+  { id: 'akuarium', nama: 'Akuarium', ukuran: [2, 1], bahan: { mutiara: 2, besi: 1 }, syarat: 2, nyaman: 2 },
+  // Perabot mewah
+  { id: 'guci', nama: 'Guci porselen', ukuran: [1, 1], harga: 120, syarat: 2, nyaman: 3, mewah: true },
+  { id: 'permadani', nama: 'Permadani', ukuran: [4, 3], harga: 150, alas: true, syarat: 2, nyaman: 3, mewah: true },
+  { id: 'rakmewah', nama: 'Lemari pajang', ukuran: [2, 1], harga: 180, syarat: 2, nyaman: 3, mewah: true },
+  { id: 'sofamewah', nama: 'Sofa beludru', ukuran: [3, 1], harga: 200, syarat: 2, nyaman: 4, mewah: true },
+  { id: 'mejamakan', nama: 'Meja makan marmer', ukuran: [3, 2], harga: 220, syarat: 2, nyaman: 4, mewah: true },
+  { id: 'lampukristal', nama: 'Lampu kristal', ukuran: [1, 1], harga: 250, syarat: 3, nyaman: 4, mewah: true },
+  { id: 'ranjangmewah', nama: 'Ranjang berkelambu', ukuran: [3, 3], harga: 300, syarat: 3, nyaman: 5, mewah: true },
+  { id: 'mancur', nama: 'Air mancur dalam', ukuran: [2, 2], harga: 400, syarat: 3, nyaman: 5, mewah: true },
 ];
 export const perabot = (id) => PERABOT.find((p) => p.id === id) ?? null;
 export const MAKS_PERABOT = 40;
+
+// Kenyamanan rumah: tiap perabot yang berbeda dan tiap hiasan halaman menambah nilainya.
+// Merawat rumah sekali sehari memberi tenaga sesuai nilai itu, ditambah hasil halaman.
+export function nilaiNyaman({ tata, ragam, tambahan }) {
+  const jenis = new Set(tata.map((p) => p.id));
+  return PERABOT.reduce((n, p) => n + (jenis.has(p.id) ? p.nyaman ?? 1 : 0), 0) + ragam.length + tambahan.length;
+}
+export const MAKS_ISTIRAHAT = 5;
+export const NYAMAN_PER_TENAGA = 4;
+export const tenagaIstirahat = (nilai) => Math.min(MAKS_ISTIRAHAT, Math.ceil(nilai / NYAMAN_PER_TENAGA));
 
 /* ---------- Dari mana barang didapat dan untuk apa ---------- */
 
@@ -172,13 +218,23 @@ export function gunaBarang(id) {
   if (b.guna) hasil.push(b.guna);
   for (const r of RESEP) if (r.bahan[id]) hasil.push(`Bahan ${kecil(r.hasil)}`);
   if (RAKIT[id]) hasil.push('Dirakit jadi bahan bangunan untuk memperbesar rumah');
+  if (KEBUTUHAN.some((k) => k.barang === id)) hasil.push('Memenuhi kebutuhan rumah, dibayar lebih mahal daripada dijual');
   const isi = PERABOT.filter((p) => p.bahan?.[id]).map((p) => p.nama.toLowerCase());
   if (isi.length) hasil.push(`Perabot: ${isi.join(', ')}`);
   if (b.olahan) hasil.push(`Disumbangkan ke lomba blok: ${POIN.setor} poin`);
   hasil.push(`Dijual ke pedagang: ${b.beli} koin`);
   return hasil;
 }
-export const RUANG = [[5, 5], [6, 6], [8, 7], [10, 8]]; // lebar dan dalam ruangan di tiap tahap rumah
+export const RUANG = [[5, 5], [6, 6], [8, 7], [10, 8], [13, 10]]; // lebar dan dalam ruangan di tiap tahap rumah
+
+// Susunan awal istana. Setelah itu bebas digeser.
+export const TATA_ISTANA = [
+  'permadani,1,3,0', 'permadani,5,3,0', 'permadani,8,6,0', 'karpet,9,3,0',
+  'guci,0,0,0', 'rakmewah,1,0,0', 'guci,3,0,0', 'akuarium,4,0,0', 'rakmewah,6,0,0', 'lampukristal,8,0,0', 'ranjangmewah,9,0,0', 'lampukristal,12,0,0',
+  'tanaman,0,2,0', 'sofamewah,1,2,0', 'sofamewah,0,3,1', 'meja,2,4,0', 'guci,0,6,0', 'kompor,0,7,1', 'tanaman,0,9,0',
+  'mancur,6,4,0', 'laptop,12,4,3', 'guci,12,6,0', 'lampukristal,12,9,0',
+  'kursi,8,6,0', 'kursi,10,6,0', 'mejamakan,8,7,0', 'kursi,8,9,2', 'kursi,10,9,2',
+];
 
 // Petak yang ditempati satu perabot. Putaran ganjil menukar lebar dan dalamnya.
 export function tapakPerabot({ id, x, z, putar }) {

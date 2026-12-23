@@ -3,10 +3,12 @@
 
 import { gambarBarang } from './gambar-barang.js';
 import { nomorHari, tanggalLokal } from './progres.js';
+import { hasilHalaman } from './pilihan.js';
 import {
   BONUS_KURIR, ISI_PAKET, KURIR_SEHARI, MAKS_PERABOT, PERABOT, TINGKAT, UPAH_KURIR, tingkatDari,
   BARANG, BIAYA_GANTI_PROFESI, HADIAH_GUA, HADIAH_JUARA, HADIAH_TARGET, HARI_LAPAK, KOIN_SULIT, MAKS_HARGA, MAKS_JUMLAH, MAKS_LAPAK, MAKS_SETOR,
   POIN, PROFESI, RESEP, RUMAH_LOMBA, TEMPAT_KERJA, TENAGA_HARIAN, barang,
+  KEBUTUHAN, NYAMAN_PER_TENAGA, TENAGA_KEBUTUHAN, bacaTata, nilaiNyaman, tenagaIstirahat,
   BONUS_DAPUR, LAMA_KERJA, MAKANAN, MAKAN_SEHARI, RAKIT, RAKIT_SEHARI, asalBarang, gunaBarang, tulisBahan,
 } from './usaha.js';
 
@@ -14,7 +16,7 @@ const KUNCI = 'desa-hijrah-usaha-v1';
 const KUNCI_LANGKAH = 'desa-hijrah-langkah-v1';
 const RAK_PASAR = [['rumah', 'Barang rumah'], ['lapak', 'Lapak warga'], ['pedagang', 'Pedagang desa']];
 export const KOTAK_LAPAK = ['jumlah-lapak', 'harga-lapak'];
-export const PANEL_USAHA = ['tas', 'kerja', 'perabot', 'bengkel', 'lomba', 'gua', 'pasar', 'papan', 'kegiatan', 'desaku', 'cerita', ...TEMPAT_KERJA.map((t) => t.id)];
+export const PANEL_USAHA = ['tas', 'rawat', 'kerja', 'perabot', 'bengkel', 'lomba', 'gua', 'pasar', 'papan', 'kegiatan', 'desaku', 'cerita', ...TEMPAT_KERJA.map((t) => t.id)];
 
 export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui }) {
   let u = null; // salinan terakhir dari server
@@ -26,6 +28,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   let rakPasar = 'rumah';
   let gantiKe = null; // profesi yang menunggu persetujuan
   let dipilih = null; // barang yang sedang dilihat di Tas
+  let baruDibeli = null; // id barang yang baru dibeli, supaya jelas ke mana perginya
   let bekerjaDi = null; // tempat kerja yang bilahnya sedang tampil
   const titipan = { barang: '', jumlah: '1', harga: '' };
 
@@ -83,6 +86,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   const koin = () => (u ? u.koin + Math.max(0, progres.koinTotal - u.disetor) : progres.koinTotal);
   const punya = (id) => u?.gudang[id] ?? 0;
   const tenaga = () => u?.tenaga ?? TENAGA_HARIAN;
+  const gratis = () => Boolean(tetangga.aku?.admin); // rumah admin tidak membayar, server ikut memeriksa
   const profesi = () => PROFESI.find((p) => p.id === u?.profesi) ?? null;
   const siap = () => tetangga.status === 'buka' && Boolean(ui.warga()) && u !== null;
 
@@ -177,12 +181,13 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       el('section', {},
         el('h3', {}, 'Tambah perabot'),
         penuh && el('p', { kelas: 'keterangan' }, `Paling banyak ${MAKS_PERABOT} perabot.`),
+        el('p', { kelas: 'keterangan' }, 'Makin nyaman rumahmu, makin banyak tenaga saat dirawat tiap hari. Perabot yang sama dihitung sekali.'),
         el('ul', {}, PERABOT.map((p) => {
           const terkunci = progres.rumah < (p.syarat ?? 0);
-          const cukup = p.bahan ? Object.entries(p.bahan).every(([id, n]) => punya(id) >= n) : koin() >= p.harga;
-          const biaya = `${p.bahan ? tulisBahan(p.bahan) : `${p.harga} koin`}${p.guna ? ` · ${p.guna}` : ''}`;
+          const cukup = gratis() || (p.bahan ? Object.entries(p.bahan).every(([id, n]) => punya(id) >= n) : koin() >= p.harga);
+          const biaya = `${gratis() ? 'Gratis untuk admin' : p.bahan ? tulisBahan(p.bahan) : `${p.harga} koin`} · nyaman +${p.nyaman ?? 1}${p.guna ? ` · ${p.guna}` : ''}`;
           return baris(p.nama, terkunci ? `${biaya} · ${ui.namaTahap(p.syarat)} dulu` : biaya,
-            !terkunci && tombol(`perabot-${p.id}`, p.bahan ? 'Buat' : 'Beli', () => aksi('perabot', { id: p.id }, () => `${p.nama} siap dipasang.`), { mati: !cukup || penuh, sebut: `${p.bahan ? 'Buat' : 'Beli'} ${p.nama}, ${biaya}` }));
+            !terkunci && tombol(`perabot-${p.id}`, p.bahan ? 'Buat' : 'Beli', () => aksi('perabot', { id: p.id }, () => (ui.isiRuang() ? `${p.nama} siap dipasang.` : `${p.nama} ada di rumahmu. Masuk ke rumah untuk memasangnya.`)), { mati: !cukup || penuh, sebut: `${p.bahan ? 'Buat' : 'Beli'} ${p.nama}, ${biaya}` }));
         }))),
       ui.modeDaftar() && el('p', { kelas: 'keterangan' }, 'Perabot ditata di tampilan 3D.'),
     ];
@@ -300,6 +305,69 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     return id && tombol('makan', `Makan ${barang(id).nama.toLowerCase()}, tenaga +${MAKANAN[id]}`, () => makan(id), { kelas: 'pilih' });
   }
 
+  /* ---------- Kebutuhan rumah, dan merawat rumah ---------- */
+
+  const kebutuhan = () => (u?.butuh ?? []).flatMap((b) => {
+    const k = KEBUTUHAN.find((d) => d.id === b.id);
+    return k ? [{ ...k, sudah: b.sudah }] : [];
+  });
+  const penuhi = (k) => aksi('penuhi', { id: k.id }, (h) => `Kebutuhan rumahmu terpenuhi. Kamu mendapat ${h.koin} koin dan ${TENAGA_KEBUTUHAN} tenaga.`);
+  const tulisIsi = (isi) => Object.entries(isi).map(([id, n]) => `${n} ${barang(id).nama.toLowerCase()}`).join(', ');
+
+  function isiRawat() {
+    const tahan = belumSiap('Warga punya rumah yang bisa dirawat setiap hari.');
+    if (tahan) return [tahan];
+    const rumah = { tata: bacaTata(u.tata), ragam: progres.ragam, tambahan: progres.tambahan };
+    const nilai = nilaiNyaman(rumah);
+    const dapat = tenagaIstirahat(nilai);
+    const hasil = tulisIsi(hasilHalaman(rumah));
+    const naik = tenagaIstirahat(nilai + NYAMAN_PER_TENAGA) > dapat;
+    return [
+      batangTenaga(),
+      el('section', {},
+        el('h3', {}, 'Dibutuhkan rumahmu hari ini'),
+        el('ul', {}, kebutuhan().map((k) => {
+          const b = barang(k.barang);
+          const ada = punya(b.id);
+          return el('li', { kelas: 'kegiatan' }, el('div', { kelas: 'barang-warna' }, gambarBarang(b.id),
+            el('div', {}, el('strong', {}, `${k.jumlah} ${b.nama.toLowerCase()}`), el('small', {}, k.sudah ? 'Sudah terpenuhi. Terima kasih!' : `${k.cerita} Kamu punya ${ada}.`))),
+          !k.sudah && el('div', { kelas: 'aksi' }, ada >= k.jumlah
+            ? tombol(`penuhi-${k.id}`, `Berikan, +${k.koin} koin`, () => penuhi(k), { sebut: `Berikan ${k.jumlah} ${b.nama}, dapat ${k.koin} koin` })
+            : tombol(`cari-${k.id}`, 'Cara mendapat', () => { dipilih = b.id; ui.buka('tas'); }, { kelas: 'pilih', sebut: `Cara mendapat ${b.nama}` })));
+        })),
+        el('p', { kelas: 'keterangan' }, `Tiap kebutuhan yang terpenuhi juga memberi ${TENAGA_KEBUTUHAN} tenaga. Besok kebutuhannya berganti.`)),
+      el('section', {},
+        el('h3', {}, 'Rawat rumah'),
+        el('p', {}, 'Kenyamanan rumahmu: ', el('strong', {}, String(nilai)), `. Istirahat di rumah memberi ${dapat} tenaga.`),
+        el('p', {}, hasil ? `Hasil halaman hari ini: ${hasil}.` : 'Halamanmu belum menghasilkan apa-apa. Kandang ayam, kolam ikan, sumur, dan kebun buah memberi hasil tiap hari.'),
+        u.sudahRawat
+          ? el('p', { kelas: 'tukang', id: 'sudah-rawat', tabindex: '-1' }, 'Rumahmu sudah dirawat hari ini. Besok bisa lagi.')
+          : tombol('rawat-rumah', dapat ? 'Rawat dan istirahat' : 'Pasang satu perabot dulu', () => aksi('rawat', {}, (h) => {
+            const isi = tulisIsi(h.hasil);
+            return `Tenagamu bertambah ${h.tambahan}.${isi ? ` Masuk ke Tas: ${isi}.` : ''}`;
+          }), { kelas: 'utama lebar', mati: !dapat }),
+        naik && el('p', { kelas: 'keterangan' }, 'Pasang perabot dan hiasan yang berbeda-beda supaya tenaganya bertambah. Perabot mewah nilainya lebih besar.')),
+      !ui.modeDaftar() && el('div', { kelas: 'dua' },
+        tombol('rawat-perabot', 'Lihat perabot', () => ui.buka('perabot'), { kelas: 'pilih' }),
+        tombol('rawat-pasar', 'Ke Pasar', () => ui.datangi('pasar'), { kelas: 'pilih' })),
+    ];
+  }
+
+  // Muncul tepat setelah membeli, supaya jelas barangnya ada di mana dan dipakai untuk apa.
+  function kotakBaru() {
+    const b = barang(baruDibeli);
+    if (!b || !siap()) return null;
+    const k = kebutuhan().find((d) => d.barang === b.id && !d.sudah && punya(b.id) >= d.jumlah);
+    return el('section', { kelas: 'tukang', id: 'baru-dibeli' },
+      el('div', { kelas: 'judul-barang' }, gambarBarang(b.id), el('p', {}, el('strong', {}, `${b.nama} masuk ke Tasmu. `), `Sekarang ada ${punya(b.id)}.`)),
+      el('p', {}, `Gunanya: ${gunaBarang(b.id).slice(0, -1).map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join('; ')}.`),
+      el('div', { kelas: 'aksi' }, [
+        k && tombol('baru-penuhi', `Berikan ke rumah, +${k.koin} koin`, () => penuhi(k)),
+        MAKANAN[b.id] && sisaMakan() > 0 && punya(b.id) > 0 && tombol('baru-makan', `Makan, +${MAKANAN[b.id]} tenaga`, () => makan(b.id), { kelas: 'pilih' }),
+        tombol('baru-tas', 'Buka Tas', () => { dipilih = b.id; ui.buka('tas'); }, { kelas: 'pilih' }),
+      ].filter(Boolean)));
+  }
+
   /* ---------- Tas: semua barang, asalnya, dan gunanya ---------- */
 
   function rincianBarang(b) {
@@ -308,6 +376,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     return el('section', { kelas: 'rincian', id: 'rincian-barang' },
       el('div', { kelas: 'judul-barang' }, gambarBarang(b.id), el('h3', {}, `${b.nama} × ${n}`)),
       n > 0 && el('div', { kelas: 'aksi' }, [
+        kebutuhan().some((k) => k.barang === b.id && !k.sudah && n >= k.jumlah) && tombol('ke-rawat', 'Berikan ke rumah', () => ui.buka('rawat'), { sebut: `Berikan ${b.nama} untuk kebutuhan rumah` }),
         MAKANAN[b.id] && tombol('pakai-makanan', sisaMakan() ? `Makan, +${MAKANAN[b.id]}` : 'Sudah kenyang', () => makan(b.id), { mati: !sisaMakan(), sebut: `Makan ${b.nama}` }),
         b.id === 'perkakas' && tombol('pakai-perkakas', 'Pakai', () => aksi('perkakas', {}, (h) => `Perkakas siap dipakai ${h.usaha.perkakas} kali kerja.`), { sebut: 'Pakai perkakas' }),
         b.hiasan && !progres.punya.includes(b.id) && tombol(`hias-${b.id}`, 'Pasang di rumah', () => aksi('rumah', { id: b.id }, () => `${b.nama} terpasang di rumahmu.`, () => progres.pakai(b.id)), { sebut: `Pasang ${b.nama} di rumah` }),
@@ -540,9 +609,10 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
 
   function isiLapak() {
     const terlihat = tetangga.status === 'buka';
-    const beli = (l, n) => aksi('ambil', { id: l.id, jumlah: n, harga: l.harga }, () => `Kamu membeli ${n} ${barang(l.barang).nama.toLowerCase()} dari ${l.penjual}.`);
+    const beli = (l, n) => aksi('ambil', { id: l.id, jumlah: n, harga: l.harga }, () => `Kamu membeli ${n} ${barang(l.barang).nama.toLowerCase()} dari ${l.penjual}. Barangnya ada di Tas.`, () => { baruDibeli = l.barang; });
     const daftar = lapak.filter((l) => barang(l.barang));
     return [
+      kotakBaru(),
       el('p', { kelas: 'pengantar' }, 'Barang buatan warga, dengan harga dari penjualnya.'),
       !terlihat && el('p', { kelas: 'tukang' }, 'Lapak sedang tutup karena server desa mati.'),
       terlihat && (daftar.length ? el('ul', {}, daftar.map((l) => {
@@ -593,6 +663,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     const isi = BARANG.filter((b) => punya(b.id));
     const jual = (b, n) => aksi('jual', { barang: b.id, jumlah: n }, (h) => `Terjual. Kamu mendapat ${h.koin} koin.`);
     return [
+      kotakBaru(),
       el('p', { kelas: 'pengantar' }, 'Pedagang selalu ada, tetapi harganya pas-pasan. Berdagang dengan warga lebih menguntungkan.'),
       el('section', {},
         el('h3', {}, 'Jual barangmu'),
@@ -604,8 +675,8 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
         })) : el('p', { kelas: 'keterangan' }, 'Tasmu masih kosong.')),
       el('section', {},
         el('h3', {}, 'Beli bahan'),
-        el('ul', {}, BARANG.filter((b) => b.jual).map((b) => baris(b.nama, `${b.jual} koin`,
-          tombol(`belanja-${b.id}`, 'Beli 1', () => aksi('belanja', { barang: b.id, jumlah: 1 }, () => `Kamu membeli 1 ${b.nama.toLowerCase()}.`), { mati: koin() < b.jual, sebut: `Beli 1 ${b.nama}, ${b.jual} koin` }))))),
+        el('ul', {}, BARANG.filter((b) => b.jual).map((b) => baris(b.nama, `${b.jual} koin · ${gunaBarang(b.id).slice(0, 2).join('. ')}`,
+          tombol(`belanja-${b.id}`, 'Beli 1', () => aksi('belanja', { barang: b.id, jumlah: 1 }, () => `1 ${b.nama.toLowerCase()} masuk ke Tasmu.`, () => { baruDibeli = b.id; }), { mati: koin() < b.jual, sebut: `Beli 1 ${b.nama}, ${b.jual} koin` }))))),
     ];
   }
 
@@ -723,6 +794,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     beliBarang: (b, pesan) => aksi('rumah', { id: b.id }, () => pesan, () => { progres.terimaBarang([b.id]); progres.pakai(b.id); }),
     saatBuka(id) {
       gantiKe = null;
+      baruDibeli = null;
       if (['pasar', 'lomba', 'papan'].includes(id)) segarkanLapak();
     },
     // Rumahnya dihapus atau perangkat ini memegang rumah lain. Sisa koin dibawa ke pendaftaran berikutnya.
@@ -739,6 +811,8 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       tersetor = '';
     },
     panduan,
+    // Alat admin: mengisi istana dengan perabot dan semua barang Pasar.
+    dekorMewah: (setelah) => aksi('dekorMewah', {}, () => 'Istanamu siap. Masuk dan lihat isinya!', setelah),
     tulisStatus,
     mulaiKerja,
     hentikanKerja,
@@ -752,8 +826,9 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     ringkas() {
       if (!siap()) return null;
       return el('section', {},
-        el('h3', {}, 'Kerja dan lomba'),
+        el('h3', {}, 'Rumah, kerja, dan lomba'),
         el('ul', {},
+          baris('Kebutuhan rumah', `${kebutuhan().filter((k) => k.sudah).length} dari ${kebutuhan().length} terpenuhi · ${u.sudahRawat ? 'sudah dirawat' : 'belum dirawat'}`, tombol('ke-rawat-rumah', 'Lihat', () => ui.buka('rawat'), { sebut: 'Lihat kebutuhan rumah' })),
           baris(profesi() ? gelar() : 'Mulai bekerja', `Tenaga ${tenaga()} · ${kurir ? `sedang mengantar ke ${kurir.nama}` : `${u.sisaKurir ?? 0} pesanan kurir`}`, tombol('ke-kerja', 'Pilih', () => ui.buka('kerja'), { sebut: 'Pilih tempat kerja' })),
           lomba?.milikku && baris(`Lomba Blok ${lomba.milikku.nama}`, `${lomba.milikku.poin} dari ${lomba.milikku.target} poin minggu ini`, tombol('ke-lomba', 'Lihat', () => ui.buka('lomba'), { sebut: 'Lihat lomba blok' }))));
     },
@@ -762,6 +837,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       lomba.juara.length > 0 && el('p', {}, 'Juara minggu lalu: ', el('strong', {}, lomba.juara.map((n) => `Blok ${n}`).join(' dan ')), '.'),
       !ui.modeDaftar() && tombol('baca-lomba', 'Lihat lomba minggu ini', () => ui.buka('lomba'), { kelas: 'pilih' })),
     panel: {
+      rawat: { judul: 'Kebutuhan rumah', tempat: 'tokoh', khususWarga: true, isi: isiRawat },
       tas: { judul: 'Tas', tempat: 'tokoh', khususWarga: true, isi: isiTas },
       kerja: { judul: 'Tempat kerja', tempat: 'tokoh', isi: isiKerja },
       perabot: { judul: 'Perabot rumah', tempat: 'tokoh', khususWarga: true, isi: isiPerabot },
