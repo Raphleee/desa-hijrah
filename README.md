@@ -76,6 +76,10 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Koin dipakai di Pasar untuk barang rumah dan berdagang. Koin tidak dijual dan tidak bisa ditukar uang.
 - Profesi: petani, nelayan, tukang kayu, pandai besi. Memilih pertama kali gratis, menggantinya 30 koin. Semua tempat kerja terbuka, tetapi hasil terbanyak ada di tempat profesinya.
 - Tenaga 10 sehari. Menekan tepat di bagian hijau menambah 1 hasil.
+- Tingkat keahlian: Pemula, Terampil (30), Mahir (100), Ahli (220), Empu (400). Naik dari bekerja di tempat profesinya dan membuat barang. Tiap tingkat menambah hasil kerja sedikit. Hanya terlihat oleh pemiliknya.
+- Kurir desa: 5 pesanan sehari, upah 4 koin, ditambah 3 kalau sampai dalam 25 detik. Terlambat tidak dihukum. Tujuannya dipilih server.
+- Sepeda (60 koin di Pasar) membuat tokoh hampir dua kali lebih cepat.
+- Isi rumah: 14 perabot, sebagian dibeli dengan koin, sebagian dibuat dari papan, besi, dan mutiara. Paling banyak 40. Ruangannya membesar mengikuti tahap rumah. Tetangga boleh bertamu dan melihat isinya.
 - Hasil kerja diolah di Bengkel. Tiap profesi membuat barang yang berbeda, jadi warga saling membutuhkan.
 - Lapak warga: penjual menentukan harga (1 sampai 200 koin), paling banyak 5 titipan. Yang tidak laku 14 hari kembali ke gudang. Pedagang desa selalu membeli dan menjual dengan harga tetap.
 - Lomba blok: poin dari misi benar (3), studi kasus benar (5), balok proyek (2), dan barang olahan yang disumbangkan (1, paling banyak 5 sehari). Mulai lagi tiap Senin. Yang dibandingkan rata-rata tiap blok, dan baru tampil kalau ada dua blok berisi minimal 3 rumah.
@@ -104,6 +108,7 @@ Aturan penulisan:
 - Warga yang sedang online terlihat berjalan dengan nama rumah di atas kepalanya. Ketuk orangnya, atau tekan "Temui" di menu Kegiatan.
 - Tamu bisa melihat, tetapi tidak terlihat dan tidak bisa menyapa. Warga juga bisa memilih "Tidak terlihat" di popup rumahnya.
 - Sapaannya pilihan saja (`SAPAAN_BERTEMU` di `js/pilihan.js`), tanpa ketik bebas.
+- Gerak tokoh (melambai, duduk, tepuk tangan, lompat) dan sepeda terlihat oleh warga lain. Daftarnya di `js/usaha.js`.
 - Di desa semua warga bisa bertemu. Di perumahan, hanya yang sedang melihat blok yang sama.
 - Posisi hanya ada di memori server dan hilang sekitar 9 detik setelah warga pergi. Paling banyak 15 warga terdekat yang digambar.
 
@@ -118,7 +123,9 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 
 - Laptop mati, tidur, atau jendela ditutup: perumahan dan pendaftaran tertulis "sedang istirahat". Warga yang sudah terdaftar tetap bisa melakukan kegiatan kalau webnya ada di GitHub Pages.
 - Data ada di `server/data-kampung/`. Jangan diunggah ke GitHub.
-- Cadangan dibuat sekali sehari di `server/data-kampung/cadangan-harian/`, 14 hari terakhir. Untuk memakainya: tutup jendela server, pindahkan `kampung.db`, `kampung.db-wal`, dan `kampung.db-shm` ke folder lain, salin satu cadangan ke `data-kampung/` dengan nama `kampung.db`, lalu nyalakan server. Cadangan ini masih di laptop yang sama, jadi sesekali salin ke flashdisk.
+- Cadangan dibuat sekali sehari di `server/data-kampung/cadangan-harian/`, 14 hari terakhir. Untuk memakainya: tutup jendela server, pindahkan `kampung.db`, `kampung.db-wal`, dan `kampung.db-shm` ke folder lain, salin satu cadangan ke `data-kampung/` dengan nama `kampung.db`, lalu nyalakan server.
+- Cadangan kedua di flashdisk: buat folder kosong bernama `CADANGAN-DESA` di flashdisk. Setiap kali flashdisk itu dicolok, cadangan terbaru disalin sendiri dalam satu menit. Flashdisk tanpa folder itu tidak disentuh.
+- Kotak Saran di Balai Warga hanya dibaca admin: klik dua kali `server/kelola-warga.cmd`, lalu ketik `saran`. Yang disimpan hanya tanggal, "warga" atau "tamu", dan isinya, selama 180 hari. Ringkasan jumlah warga tampil di jendela yang sama.
 - Kode pemulihan dibuat warga sendiri di popup rumahnya. Server menyimpan sidik kodenya dan salinan bahan, kebun, serta tahap rumah. Jawaban sapaan, lentera, dan daftar tontonan tidak ikut dikirim. Admin tidak bisa melihat kodenya.
 - Untuk proyek bersama, server menyimpan jumlah balok dan rumah mana yang sudah memasang (7 hari). Penyumbangnya tidak pernah ditampilkan. Server tidak bisa memeriksa jawaban soalnya, hanya membatasi satu balok sehari.
 - Koin, gudang, profesi, lapak, dan lomba dihitung server (`server/usaha.mjs`). Koin dari kegiatan dilaporkan HP dan dibatasi 45 sehari, supaya angka yang diubah sendiri tidak merusak pasar. Jawaban soal tetap tidak bisa diperiksa server.
@@ -149,7 +156,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
 | `js/usaha.js` | Aturan profesi, barang, harga, dan lomba blok |
-| `js/ui-usaha.js` | Menu kerja, bengkel, lapak, lomba, studi kasus, dan gua |
+| `js/ruang.js` | Bagian dalam rumah dan bentuk perabotnya |
+| `js/ui-usaha.js` | Menu kerja, kurir, perabot, bengkel, lapak, lomba, studi kasus, dan gua |
 | `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
 | `js/progres.js` | Simpan, baca, dan reset progres |
 | `js/tetangga.js` | Penghubung ke server Perumahan Warga |
@@ -158,6 +166,6 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/alam.js` | Langit, laut, bukit, pulau kecil, dan perahu |
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
-| `server/kelola-warga.mjs` | Alat admin: ganti nama atau hapus rumah |
+| `server/kelola-warga.mjs` | Alat admin: ringkasan, Kotak Saran, ganti nama, atau hapus rumah |
 
 Progres disimpan di perangkat pengunjung. Hanya warga terdaftar yang mengirim nama dan bentuk rumahnya ke server, ditambah bahan dan kebun kalau membuat kode pemulihan. Tidak ada login, pelacakan, iklan, atau suara otomatis.

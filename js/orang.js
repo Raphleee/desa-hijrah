@@ -22,7 +22,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik) {
     label.tombol.classList.add('label-orang');
     label.orang = true;
     scene.add(badan.grup);
-    const o = { badan, k, label, nama: d.nama, jalur: [], laju: 0, nomor: d.nomor };
+    const o = { badan, k, label, nama: d.nama, jalur: [], laju: 0, nomor: d.nomor, gerak: null, tunda: null };
     semua.set(d.id, o);
     return o;
   }
@@ -44,6 +44,14 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik) {
         const o = semua.get(d.id) ?? tambah(d);
         o.nama = d.nama;
         o.badan.aturRupa(d);
+        o.badan.aturSepeda(d.sepeda === true);
+        // Geraknya dimulai setelah ia selesai berjalan ke tempatnya.
+        const gerak = d.gerak ?? null;
+        if (gerak !== o.gerak) {
+          o.gerak = gerak;
+          o.tunda = gerak;
+          if (!gerak) o.badan.aturGerak(null);
+        }
         tulis(o, d.ucapan ? `${d.nama}: “${d.ucapan}”` : d.nama);
         // Nomor jejak yang mundur berarti ia baru masuk lagi.
         const baru = d.nomor < o.nomor ? d.titik.length : Math.min(d.titik.length, d.nomor - o.nomor);
@@ -69,6 +77,11 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik) {
       for (const o of semua.values()) {
         let sisa = o.laju * dt;
         const jalan = o.jalur.length > 0;
+        if (!jalan && o.tunda) {
+          o.badan.aturGerak(o.tunda);
+          o.tunda = null;
+          bergerak = true;
+        }
         while (o.jalur.length && sisa > 0) {
           const dx = o.jalur[0][0] - o.k.x;
           const dz = o.jalur[0][1] - o.k.z;

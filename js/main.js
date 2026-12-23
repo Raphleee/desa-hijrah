@@ -41,15 +41,16 @@ const SUDUT = {
   warga: { arah: 0.42, tinggi: 1.12, jarak: 13, y: 1.4 },
 };
 
-async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
+async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAntar) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
-  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }] = await Promise.all([
+  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }] = await Promise.all([
     import('three'),
     import('../lib/MapControls.js'),
     import('./desa.js'),
     import('./tokoh.js'),
     import('./orang.js'),
     import('./alam.js'),
+    import('./ruang.js'),
   ]);
 
   const tenang = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -90,7 +91,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   kontrol.minPolarAngle = 0.35;
   kontrol.maxPolarAngle = 1.25; // kamera tidak bisa masuk ke bawah tanah
 
-  let leluasa = true; // false selama popup terbuka
+  let ruang = null; // bagian dalam rumah, dibuat saat pertama kali masuk
+  const diRuang = () => Boolean(ruang?.aktif);
+  let leluasa = true; // false selama popup terbuka atau di dalam rumah
   let pandangJauh = false; // sedang melihat seluruh desa
   let cara = 'atas';
   try {
@@ -98,8 +101,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   } catch { /* penyimpanan diblokir: mulai dari atas */ }
   const dariAtas = () => cara === 'atas' || pandangJauh;
   function aturLeluasa(nilai) {
-    leluasa = nilai;
-    kontrol.enabled = nilai && dariAtas();
+    leluasa = nilai && !diRuang();
+    kontrol.enabled = leluasa && dariAtas();
     document.body.classList.toggle('kamera-mata', cara === 'mata' && !pandangJauh);
   }
 
@@ -138,7 +141,11 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   const labelTugas = buatLabel('', { x: 0, z: 0, tinggi: 0 }, () => kunjungi(tujuanTugas()));
   labelTugas.tombol.classList.add('label-tugas');
   labelTugas.aktif = false;
-  label.push(labelTugas);
+  // Tujuan pesanan yang sedang diantar kurir.
+  const labelKurir = buatLabel('', { x: 0, z: 0, tinggi: 0 }, () => kunjungi(kurir.ke));
+  labelKurir.tombol.classList.add('label-tugas');
+  labelKurir.aktif = false;
+  label.push(labelTugas, labelKurir);
   // Nama rumah tetangga hanya tampil saat tokoh sudah dekat. Rumah sendiri terlihat dari seluruh perumahan.
   const labelTetangga = Array.from({ length: JUMLAH_PETAK }, (_, i) => {
     const l = buatLabel('', desa.tempat[`tetangga${i}`], () => kunjungi(`tetangga${i}`));
@@ -163,7 +170,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     for (const l of labelKerja) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 19;
     for (const l of label) {
       if (l.orang) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 26;
-      const kejauhan = !dariAtas() && l !== labelTugas && tokoh.jarakKe(l.k) > 30;
+      const kejauhan = !dariAtas() && l !== labelTugas && l !== labelKurir && tokoh.jarakKe(l.k) > 30;
       titik.set(l.k.x, l.k.tinggi, l.k.z).project(kamera);
       const y = (1 - titik.y) / 2 * window.innerHeight;
       // Papan di balik judul halaman (120 px teratas) disembunyikan.
@@ -404,6 +411,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     pasangGeser();
     kamera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    if (diRuang()) ruang.ukuran();
     for (const l of label) l.lebar = l.tombol.offsetWidth || l.lebar;
     mintaGambar();
   }
@@ -605,6 +613,22 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       berhentiJalan();
       saatMajuTugas(3);
     }
+  }
+
+  /* ---------- Kurir desa ---------- */
+
+  let kurir = null; // { ke, nama, mulai, dicoba }
+  const paket = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.36), new THREE.MeshLambertMaterial({ color: '#c99258', flatShading: true }));
+  paket.position.set(0, 0.95, -0.42); // digendong di punggung
+  paket.visible = false;
+  tokoh.grup.add(paket);
+
+  function majukanKurir(waktu) {
+    if (!kurir || !leluasa || waktu - kurir.mulai < 2500 || waktu - kurir.dicoba < 3000) return;
+    if (tokoh.jarakKe(desa.pintu[kurir.ke]) > 1.4) return;
+    kurir.dicoba = waktu;
+    berhentiJalan();
+    saatAntar();
   }
 
   const TOMBOL_ARAH = {
@@ -816,6 +840,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     pantauKelancaran(waktu - lalu);
     const dt = Math.min(0.1, (waktu - lalu) / 1000);
     lalu = waktu;
+    if (diRuang()) {
+      ruang.bingkai(dt, renderer);
+      return;
+    }
 
     majukanLayar(dt);
     if (leluasa && !berlayar) tokoh.arahkan(arahKemudi());
@@ -823,6 +851,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const berjalan = tokoh.majukan(dt);
     if (orang.majukan(dt) || berjalan) mintaGambar();
     majukanTugas(dt);
+    majukanKurir(waktu);
     if (penanda.visible) {
       penanda.scale.setScalar(1 + Math.sin(waktu / 130) * 0.12);
       if (tokoh.jarakKe(penanda.position) < 0.3) penanda.visible = false;
@@ -891,6 +920,47 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       pasangKamera(rumahKamera());
     },
     aturTugas,
+    aturKurir(baru) {
+      kurir = baru && { ...baru, mulai: performance.now(), dicoba: -Infinity };
+      paket.visible = Boolean(baru);
+      labelKurir.aktif = Boolean(baru);
+      if (baru) {
+        labelKurir.k = desa.tempat[baru.ke];
+        labelKurir.isi.textContent = `Antar ke ${baru.nama}`;
+        labelKurir.lebar = labelKurir.tombol.offsetWidth || labelKurir.lebar;
+      }
+      mintaGambar();
+    },
+    // Melambai, duduk, dan lainnya. Berhenti sendiri begitu tokoh berjalan.
+    aturGerak(id) {
+      berhentiJalan();
+      tokoh.aturGerak(id);
+      mintaGambar();
+    },
+    aturSepeda(nilai) {
+      tokoh.aturSepeda(nilai);
+      mintaGambar();
+    },
+    gaya: () => ({ gerak: tokoh.gerak, sepeda: tokoh.bersepeda }),
+    // Masuk ke dalam rumah. Desa di luar berhenti digambar sampai keluar lagi.
+    masukRuang({ saatPilih, saatUbah, ...isi }) {
+      ruang ??= buatRuang({ kanvas, saatPilih: (id) => ruang.saatPilih(id), saatUbah: (daftar) => ruang.saatUbah(daftar) });
+      Object.assign(ruang, { saatPilih, saatUbah });
+      berhentiJalan();
+      ruang.masuk(isi);
+      aturLeluasa(false);
+      document.body.classList.add('di-ruang');
+      return ruang;
+    },
+    keluarRuang() {
+      ruang.keluar();
+      document.body.classList.remove('di-ruang');
+      aturLeluasa(true);
+      ikuti = true;
+      terbang = null;
+      tapakLalu = '';
+      pasangKamera(pandanganUtama());
+    },
     aturCahaya(jumlah) {
       desa.aturCahaya(jumlah);
       aturTerang(jumlah);
@@ -1021,6 +1091,7 @@ async function mulai() {
       document.getElementById('label'),
       (id) => ui?.sampai(id),
       (langkah) => ui?.majuTugas(langkah),
+      () => ui?.antarPesanan(),
     ).catch((galat) => {
       console.warn('Tampilan 3D tidak tersedia, memakai versi daftar.', galat);
       return null;

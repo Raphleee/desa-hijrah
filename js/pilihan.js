@@ -34,10 +34,12 @@ export const PASAR = [
   { id: 'ayam', jenis: 'hiasan', nama: 'Kandang ayam', harga: 50, syarat: 0 },
   { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0 },
   // Buatan warga di Bengkel, tidak dijual di toko.
+  { id: 'sepeda', jenis: 'kendaraan', nama: 'Sepeda', harga: 60, syarat: 0 },
   { id: 'bangku', jenis: 'hiasan', nama: 'Bangku kayu', buatan: true, syarat: 0 },
   { id: 'lampion', jenis: 'hiasan', nama: 'Lampion mutiara', buatan: true, syarat: 0 },
 ];
 export const JENIS_BARANG = [
+  { id: 'kendaraan', nama: 'Kendaraan', asli: null },
   { id: 'dinding', nama: 'Dinding', asli: 'Krem bawaan' },
   { id: 'bentuk', nama: 'Bentuk atap', asli: 'Limas bawaan' },
   { id: 'hiasan', nama: 'Hiasan halaman', asli: null },
@@ -48,7 +50,7 @@ export function rapikanRagam(daftar) {
   if (!Array.isArray(daftar)) return [];
   const dipakai = new Set();
   return PASAR.filter((b) => {
-    if (!daftar.includes(b.id) || dipakai.has(b.jenis)) return false;
+    if (!daftar.includes(b.id) || dipakai.has(b.jenis) || b.jenis === 'kendaraan') return false; // sepeda bukan bagian rumah
     if (b.jenis !== 'hiasan') dipakai.add(b.jenis);
     return true;
   }).map((b) => b.id);

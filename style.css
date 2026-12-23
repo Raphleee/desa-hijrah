@@ -210,8 +210,46 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .label-tugas { z-index: 1; }
 .label-tugas span { background: var(--lentera); font-weight: 700; }
 
-.label, .judul, .kontrol, .bilah, #analog { transition: opacity 0.25s; }
-.popup-terbuka :is(.label, .judul, .kontrol, .bilah, #analog) { opacity: 0; pointer-events: none; }
+.label, .judul, .kontrol, .bilah, #analog, #kurir, #bilah-ruang { transition: opacity 0.25s; }
+.popup-terbuka :is(.label, .judul, .kontrol, .bilah, #analog, #kurir, #bilah-ruang) { opacity: 0; pointer-events: none; }
+
+/* Pesanan yang sedang diantar. */
+#kurir {
+  position: fixed;
+  top: calc(96px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--jarak));
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--lentera);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Di dalam rumah hanya ada ruangan dan satu bilah. */
+.di-ruang :is(.label, .judul, .kontrol, .bilah, #analog, #kurir) { display: none; }
+#bilah-ruang {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--jarak) + env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 2 * var(--jarak)));
+  padding: 12px 14px 14px;
+  border-radius: 18px;
+  background: var(--kertas);
+  transform: translateX(-50%);
+}
+#bilah-ruang p { margin: 0 0 10px; }
+#bilah-ruang strong { display: block; overflow-wrap: anywhere; }
+#bilah-ruang div { display: flex; gap: 8px; }
+#bilah-ruang button { flex: 1; min-height: 48px; text-align: center; }
 
 /* ---------- Popup ---------- */
 
@@ -349,7 +387,7 @@ section > .tanya + button { margin-top: 14px; }
 .formulir-nama { display: grid; gap: 10px; }
 .formulir-nama label { font-weight: 700; }
 .formulir-nama p { margin: 0; }
-:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak) {
+:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak, #isi-saran) {
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
@@ -361,7 +399,7 @@ section > .tanya + button { margin-top: 14px; }
   font-size: 1.05rem; /* di bawah 16 px, iPhone memperbesar layar sendiri */
 }
 #kode-pulih { letter-spacing: 0.08em; text-transform: uppercase; }
-:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
+:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak, #isi-saran):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
 .kotak .tombol-teks + .tombol-teks { display: block; }
 
 .soal { padding: 16px; border-radius: 16px; background: #fdeec4; outline: none; }
@@ -411,6 +449,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
   pointer-events: none;
 }
 #toast.tampil { opacity: 1; transform: translate(-50%, 0); }
+#kurir:not([hidden]) ~ #toast { top: calc(140px + env(safe-area-inset-top)); }
 
 #memuat {
   position: fixed;
@@ -425,7 +464,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 
 /* ---------- Versi daftar ---------- */
 
-.mode-daftar :is(#kanvas, #label, .kontrol, .bilah, #analog) { display: none; }
+.mode-daftar :is(#kanvas, #label, .kontrol, .bilah, #analog, #kurir) { display: none; }
 .mode-daftar { display: flex; flex-direction: column; }
 .mode-daftar .judul { position: relative; top: 0; left: 0; right: 0; padding: calc(var(--jarak) + env(safe-area-inset-top)) var(--jarak) var(--jarak); }
 

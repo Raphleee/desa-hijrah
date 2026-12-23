@@ -2,6 +2,7 @@
 
 import { buatPertemuan } from './bertemu.js';
 import { nomorHari, tanggalLokal } from './progres.js';
+import { GERAK, bacaTata, tulisTata } from './usaha.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
 import {
   CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAMBAHAN,
@@ -192,7 +193,8 @@ const SALAM_TAMU = [
 const HADIAH = `Kamu mendapat 1 bahan dan ${KOIN_KEGIATAN} koin.`;
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
 const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
-const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', ...KOTAK_LAPAK];
+const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK];
+const KUNCI_SEPEDA = 'desa-hijrah-sepeda-v1';
 const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
 export function buatUI({ data, progres, dunia, tetangga }) {
@@ -217,6 +219,16 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   let isiKode = false; // sedang mengisi kode pemulihan
   let kodeKetik = '';
   let salahKode = '';
+  let saranKetik = '';
+  let ruang = null; // bagian dalam rumah yang sedang dimasuki
+  let rumahDalam = ''; // nama rumah itu
+  let ruangku = false;
+  let menata = false;
+  let perabotDipilih = null;
+  let mauSepeda = true; // sepeda yang dimiliki langsung dipakai
+  try {
+    mauSepeda = localStorage.getItem(KUNCI_SEPEDA) !== '0';
+  } catch { /* penyimpanan diblokir */ }
   let rak = 'baru'; // rak video yang sedang dipilih
   let tetanggaDipilih = 0; // nomor kavling yang sedang dikunjungi
   let orangDipilih = null; // { id, nama } warga yang sedang ditemui
@@ -259,8 +271,19 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   const warga = () => tetangga.warga;
   const alamatRumah = (kampung, petak) => `Blok ${namaBlok(kampung)} No. ${petak + 1}`;
 
+  const punyaSepeda = () => Boolean(warga()) && progres.punya.includes('sepeda');
+  const bersepeda = () => punyaSepeda() && mauSepeda;
+  function naikSepeda(nilai) {
+    mauSepeda = nilai;
+    try {
+      localStorage.setItem(KUNCI_SEPEDA, nilai ? '1' : '0');
+    } catch { /* berlaku sampai halaman ditutup */ }
+    dunia?.aturSepeda(bersepeda());
+  }
+
   // Menyamakan desa 3D dan bilah bawah dengan status warga.
   function sinkronWarga() {
+    dunia?.aturSepeda(bersepeda());
     dunia?.aturProyek(tetangga.proyek);
     dunia?.aturTugas(warga() ? tugas() : null);
     dunia?.aturKampung(rumahTerlihat(), blokTerlihat() ? namaBlok(blokTerlihat()) : '');
@@ -302,12 +325,109 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         sinkronWarga();
         if (!sedangMengetik() && (modeDaftar || PANEL_USAHA.includes(panelAktif))) gambar();
       },
+      tutup: () => popup.close(),
+      namaTahap: (n) => TAHAP_RUMAH[n].nama,
+      // Tujuan di perumahan hanya benar kalau blok sendiri yang sedang tampil.
+      lihatBlokku(ke) { if (ke.startsWith('tetangga') && blokTerlihat() !== warga()?.kampung) muatKampung(warga().kampung); },
+      isiRuang: () => (ruang && ruangku ? ruang.daftar : null),
+      pasangPerabot(id, nama) {
+        popup.close();
+        if (!menata) aturMenata(true);
+        kabari(ruang.pasang(id) ? `${nama} terpasang. Ketuk lantai untuk memindahkannya.` : 'Tidak ada tempat kosong yang cukup. Pindahkan atau simpan perabot lain dulu.');
+      },
       naikPerahu() {
         setelahTutup = () => { dunia.naikPerahu(); };
         popup.close();
       },
     },
   });
+
+  /* ---------- Di dalam rumah ---------- */
+
+  const bilahRuang = document.getElementById('bilah-ruang');
+
+  function gambarBilahRuang() {
+    bilahRuang.hidden = !ruang;
+    if (!ruang) return;
+    const tombol = (id, teks, klik, kelas = 'pilih') => el('button', { type: 'button', kelas, id, klik }, teks);
+    const kosong = ruang.kosong;
+    bilahRuang.replaceChildren(
+      el('p', {}, el('strong', {}, rumahDalam), el('span', {}, !menata
+        ? (kosong ? (ruangku ? 'Masih kosong. Ayo isi rumahmu.' : 'Rumah ini belum berisi perabot.') : 'Ketuk lantai untuk berjalan.')
+        : perabotDipilih ? 'Ketuk lantai untuk memindahkannya.' : 'Ketuk perabot untuk memilihnya.')),
+      el('div', {},
+        ...(menata ? [
+          perabotDipilih && tombol('putar-perabot', 'Putar', () => { if (!ruang.putar()) kabari('Tidak ada ruang untuk memutarnya.'); }),
+          perabotDipilih && tombol('ambil-perabot', 'Simpan', () => ruang.ambil()),
+          !perabotDipilih && tombol('buka-perabot', 'Perabot', () => buka('perabot')),
+          tombol('selesai-menata', 'Selesai', () => aturMenata(false), 'utama'),
+        ] : [
+          tombol('keluar-rumah', 'Keluar', keluarRumah),
+          ruangku && usaha.siap && tombol('mulai-menata', 'Tata rumah', () => { aturMenata(true); if (kosong) buka('perabot'); }, 'utama'),
+        ]).filter(Boolean)));
+  }
+
+  function aturMenata(nilai) {
+    menata = nilai;
+    perabotDipilih = null;
+    ruang.aturMenata(nilai);
+    gambarBilahRuang();
+  }
+
+  function masukRumah({ nama, tahap, tata, milikku }) {
+    rumahDalam = nama;
+    ruangku = milikku;
+    menata = false;
+    perabotDipilih = null;
+    ruang = dunia.masukRuang({
+      tahap,
+      tata: bacaTata(tata),
+      rupa: progres.rupa,
+      saatPilih: (id) => { perabotDipilih = id; if (ruang) gambarBilahRuang(); },
+      saatUbah: (daftar) => usaha.simpanTata(tulisTata(daftar)),
+    });
+    gambarBilahRuang();
+    document.getElementById('keluar-rumah').focus({ preventScroll: true });
+  }
+
+  function keluarRumah() {
+    ruang = null;
+    gambarBilahRuang();
+    dunia.keluarRuang();
+    document.getElementById('tombol-kegiatan').focus({ preventScroll: true });
+  }
+
+  function masukRumahku() {
+    setelahTutup = () => masukRumah({ nama: warga().nama, tahap: progres.rumah, tata: usaha.tata, milikku: true });
+    popup.close();
+  }
+
+  function bertamu(r) {
+    denganServer(() => tetangga.ruang(tetangga.data.kampung, r.petak), (isi) => {
+      setelahTutup = () => masukRumah({ ...isi, milikku: false });
+      popup.close();
+      return `Assalamu’alaikum. Kamu bertamu ke ${isi.nama}.`;
+    });
+  }
+
+  /* ---------- Kotak Saran ---------- */
+
+  function kotakSaran() {
+    if (tetangga.status !== 'buka') return null;
+    const kotak = el('textarea', { id: 'isi-saran', rows: 3, maxlength: 500, required: true, minlength: 5, 'aria-describedby': 'ket-saran' });
+    kotak.value = saranKetik;
+    kotak.addEventListener('input', () => { saranKetik = kotak.value; });
+    const formulir = el('form', { kelas: 'formulir-nama' },
+      el('h3', {}, 'Kotak Saran'),
+      el('label', { for: 'isi-saran' }, 'Apa yang perlu diperbaiki atau ditambah?'), kotak,
+      el('p', { kelas: 'keterangan', id: 'ket-saran' }, 'Hanya dibaca pengelola desa. Nama rumahmu tidak ikut tercatat, jadi jangan tulis data pribadi.'),
+      el('button', { type: 'submit', kelas: 'pilih', id: 'kirim-saran' }, 'Kirim saran'));
+    formulir.addEventListener('submit', (e) => {
+      e.preventDefault();
+      denganServer(() => tetangga.saran(saranKetik), () => { saranKetik = ''; return 'Terima kasih! Saranmu sudah masuk ke Kotak Saran.'; });
+    });
+    return formulir;
+  }
 
   /* ---------- Perumahan Warga ---------- */
 
@@ -467,6 +587,12 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     const punya = progres.punya.includes(b.id);
     const dipakai = progres.ragam.includes(b.id);
     if (b.buatan && !punya) return null;
+    if (b.jenis === 'kendaraan' && punya) {
+      const naik = bersepeda();
+      return barisKegiatan(b.nama, naik ? 'Sedang dipakai' : 'Sudah punya', false, el('button', {
+        type: 'button', kelas: naik ? 'pilih' : 'utama', id: `barang-${b.id}`, klik: () => { naikSepeda(!naik); gambar(`barang-${b.id}`); },
+      }, naik ? 'Simpan' : 'Pakai'));
+    }
     const kurang = b.harga - usaha.koin();
     const terkunci = !punya && progres.rumah < b.syarat;
     const keterangan = dipakai ? 'Sedang dipakai' : punya ? 'Sudah punya' : terkunci ? `Setelah ${TAHAP_RUMAH[b.syarat].nama.toLowerCase()} jadi · ${b.harga} koin` : `${b.harga} koin`;
@@ -479,7 +605,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     } else if (!terkunci) {
       tombol = el('button', {
         type: 'button', kelas: 'utama', id: `barang-${b.id}`, disabled: kurang > 0, 'aria-label': `Beli ${b.nama}, ${b.harga} koin`,
-        klik: () => usaha.beliBarang(b, `${b.nama} terpasang di rumahmu.`),
+        klik: () => usaha.beliBarang(b, b.jenis === 'kendaraan' ? 'Sepeda baru! Sekarang kamu berkeliling hampir dua kali lebih cepat.' : `${b.nama} terpasang di rumahmu.`),
       }, kurang > 0 ? `Kurang ${kurang}` : 'Beli');
     }
     return el('li', { kelas: 'kegiatan' },
@@ -955,6 +1081,25 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       },
     },
 
+    gaya: {
+      judul: 'Gerak tokoh',
+      tempat: 'tokoh',
+      hanya3D: true,
+      isi: () => [
+        el('div', { kelas: 'dua' }, GERAK.map((g) => el('button', {
+          type: 'button', kelas: 'pilih', id: `gerak-${g.id}`,
+          klik: () => { setelahTutup = () => dunia.aturGerak(g.id); popup.close(); },
+        }, g.nama))),
+        el('p', { kelas: 'keterangan' }, 'Warga lain di dekatmu ikut melihatnya. Berjalan akan menghentikannya.'),
+        warga() && el('section', {},
+          el('h3', {}, 'Sepeda'),
+          punyaSepeda()
+            ? el('button', { type: 'button', kelas: 'pilih', id: 'pakai-sepeda', 'aria-pressed': String(bersepeda()), klik: () => { naikSepeda(!bersepeda()); gambar('pakai-sepeda'); } }, bersepeda() ? 'Sedang naik sepeda' : 'Naik sepeda')
+            : el('div', {}, el('p', {}, `Berkeliling hampir dua kali lebih cepat. Harganya ${PASAR.find((b) => b.id === 'sepeda').harga} koin.`),
+              el('button', { type: 'button', kelas: 'pilih', id: 'cari-sepeda', klik: () => datangi('pasar') }, 'Beli di Pasar'))),
+      ],
+    },
+
     // Hanya muncul sekali, sebelum berjalan pertama kali.
     tokoh: {
       judul: 'Siapa yang berjalan?',
@@ -1018,6 +1163,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             (!tetangga.kode || kodeTampil) && bagianKode(),
             !modeDaftar && el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Pulang ke rumahku'),
             !modeDaftar && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('kegiatan') }, 'Lihat kegiatan hari ini'),
+            kotakSaran(),
           ];
         }
         const lanjutan = [
@@ -1033,8 +1179,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           (progres.rumah > 0 || progres.bahan > 0) && el('p', { kelas: 'keterangan' }, 'Bahan dan rumah yang sudah kamu bangun tetap ada setelah mendaftar.'),
           !isiKode && formulirNama('Daftar', daftarWarga),
           bagianPulihkan(),
-          !isiKode && el('p', { kelas: 'keterangan' }, 'Blok dan nomor rumah dipilihkan. Pengunjung lain bisa melihat nama rumah, bentuk rumah, warna atapmu, dan tokohmu saat berjalan di desa. Rumah yang tidak dibuka 90 hari akan dihapus.'),
+          !isiKode && el('p', { kelas: 'keterangan' }, 'Blok dan nomor rumah dipilihkan. Pengunjung lain bisa melihat nama rumah, bentuk rumah, warna atapmu, isi rumahmu, dan tokohmu saat berjalan di desa. Rumah yang tidak dibuka 90 hari akan dihapus.'),
           ...lanjutan,
+          !isiKode && kotakSaran(),
         ];
       },
     },
@@ -1072,8 +1219,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         if (!pertemuan.cari(orangDipilih.id)) return [el('p', { kelas: 'pengantar' }, 'Ia sudah meninggalkan tempat ini. Semoga bertemu lagi.')];
         if (!warga()) return [ajakanDaftar('Hanya warga yang bisa menyapa. Mendaftar gratis.')];
         if (pertemuan.sembunyi) return [el('p', { kelas: 'pengantar' }, 'Kamu sedang memilih tidak terlihat. Pilih “Terlihat warga lain” dulu untuk menyapa.'), pilihTerlihat()];
+        const { profesi } = pertemuan.cari(orangDipilih.id);
         return [
-          el('p', { kelas: 'pengantar' }, 'Mau bilang apa?'),
+          el('p', { kelas: 'pengantar' }, profesi ? `Ia seorang ${profesi.toLowerCase()}. Mau bilang apa?` : 'Mau bilang apa?'),
+          el('button', { type: 'button', kelas: 'utama lebar', id: 'lambai-saja', klik: () => { setelahTutup = () => dunia.aturGerak('lambai'); popup.close(); } }, 'Lambaikan tangan'),
           el('div', { kelas: 'pilihan' }, SAPAAN_BERTEMU.map((teks, i) => el('button', {
             type: 'button',
             kelas: 'pilih',
@@ -1100,6 +1249,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         if (!r) return [el('p', { kelas: 'pengantar' }, tetangga.status === 'buka' ? 'Rumah ini sudah tidak ada di sini.' : 'Perumahan sedang istirahat. Coba berkunjung lagi nanti.')];
         return [
           el('p', { kelas: 'pengantar' }, `Tetanggamu sudah membangun sampai tahap ${(TAHAP_RUMAH[r.tahap]?.nama ?? 'rumah').toLowerCase()}. Beri salam?`),
+          el('button', { type: 'button', kelas: 'utama lebar', id: 'bertamu', klik: () => bertamu(r) }, 'Bertamu ke dalam'),
           tombolSalam(r.petak),
         ];
       },
@@ -1251,6 +1401,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         el('p', { kelas: 'pengantar' }, 'Rumahmu sekarang: ', el('strong', {}, TAHAP_RUMAH[progres.rumah].nama), `. Kamu punya ${progres.bahan} bahan dan ${usaha.koin()} koin.`),
         kemajuanRumah(),
         progres.rincian('rumah') && !progres.bangun && tombolBangun('rumah'),
+        !modeDaftar && !ruang && el('button', { type: 'button', kelas: 'pilih', id: 'masuk-rumah', klik: masukRumahku }, 'Masuk dan tata isi rumah'),
         salamHariIni(),
         el('ol', { kelas: 'perjalanan' }, TAHAP_RUMAH.map(({ bahan, nama }, i) => el('li', { kelas: progres.rumah >= i ? 'tercapai' : '' },
           el('strong', {}, nama),
@@ -1270,7 +1421,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         bagianKode(),
         bagianGantiNama(),
         !progres.bisaSimpan && el('p', { kelas: 'masalah' }, 'Browser ini tidak mengizinkan penyimpanan. Progres akan hilang saat halaman ditutup.'),
-        el('p', { kelas: 'keterangan' }, 'Bahan dan koin hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini, sedangkan koin, gudang, profesi, titipan lapak, dan sumbangan untuk blokmu tercatat di server desa. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, dan warna atapmu, barang yang kamu titipkan di lapak, serta tokohmu saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
+        el('p', { kelas: 'keterangan' }, 'Bahan dan koin hanya bagian dari permainan, bukan hitungan pahala. Kegiatan dan bahanmu tersimpan di perangkat ini, sedangkan koin, gudang, profesi, perabot, titipan lapak, dan sumbangan untuk blokmu tercatat di server desa. Kalau kamu membuat kode pemulihan, salinannya juga dititipkan di server desa, tanpa jawaban sapaan, lentera, dan daftar tontonanmu. Yang terlihat orang lain hanya nama rumah, bentuk rumah, warna atap, dan isi rumahmu, barang yang kamu titipkan di lapak, serta tokohmu dan profesinya saat sedang berjalan di desa. Posisi tokohmu tidak disimpan.'),
         mintaReset
           ? el('div', { kelas: 'yakin' },
             el('p', {}, 'Rumahmu kembali menjadi gubuk. Bahan, koin, gudang, titipan lapak, profesi, barang Pasar, kebun, dan lenteramu akan hilang. Kamu tetap menjadi warga. Lanjutkan?'),
@@ -1444,6 +1595,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   document.getElementById('tutup').addEventListener('click', () => popup.close());
   document.getElementById('tombol-kegiatan').addEventListener('click', () => buka(warga() ? 'kegiatan' : 'balai'));
   document.getElementById('tombol-desaku').addEventListener('click', bukaRumahku);
+  document.getElementById('tombol-gaya').addEventListener('click', () => buka('gaya'));
 
   if (dunia) {
     tombolMode.addEventListener('click', () => aturMode(!modeDaftar));
@@ -1500,5 +1652,5 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   mulaiHari(true);
   muatKampung();
 
-  return { sampai, majuTugas };
+  return { sampai, majuTugas, antarPesanan: usaha.antarPesanan };
 }
