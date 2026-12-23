@@ -188,7 +188,6 @@ function kampung(p) {
   p.di(0, 0);
   const { x, z, jari } = KAMPUNG;
   p.tambah(new THREE.CylinderGeometry(jari, jari - 0.7, 1.6, 30), '#86ad5a', x, -0.8, z);
-  p.tambah(new THREE.CylinderGeometry(jari - 0.7, 7, 7, 14, 2), '#94664a', x, -5.1, z);
 
   jalan(p, { a: { x: 0, z: 40.6 }, b: { x: 0, z: 75 }, lebar: 2.4 });
   for (const [baris, jauh] of [[49, 12], [58, 13], [67, 12]]) {
@@ -213,7 +212,6 @@ function kampung(p) {
 function tanahDanJalan(p) {
   p.di(0, 0);
   p.tambah(new THREE.CylinderGeometry(JARI_PULAU, JARI_PULAU - 0.8, 1.6, 36), '#7fa957', 0, -0.8, 0);
-  p.tambah(new THREE.CylinderGeometry(JARI_PULAU - 0.8, 12, 10, 18, 2), '#94664a', 0, -6.6, 0);
 
   // Bercak rumput terang agar tanah tidak terlihat polos.
   for (const [x, z, j] of [[-6, 6, 3], [7, 7, 2.6], [-22, 11, 4], [4, -11, 2.6], [17, 20, 3.6], [-24, -9, 3.4], [23, -5, 3.4], [-6, 23, 3.4]]) {
@@ -380,7 +378,7 @@ function pulauTaman(p) {
   p.di(0, 0);
   const { x, z, jari } = TAMAN;
   p.tambah(new THREE.CylinderGeometry(jari, jari - 0.6, 1.6, 26), '#86ad5a', x, -0.8, z);
-  p.tambah(new THREE.CylinderGeometry(jari - 0.6, 3.5, 5, 13, 2), '#94664a', x, -4.1, z);
+
   jalan(p, { a: { x: x - jari + 0.4, z }, b: { x: x - 3, z }, lebar: 2.2 });
   p.tambah(cakram(4, 20), WARNA.jalan, x, 0.05, z);
   p.tambah(cakram(2.6, 16), '#9cc96f', x, 0.08, z);
@@ -597,11 +595,11 @@ export function buatDesa() {
 
   // 4. Awan yang bergeser pelan.
   const gumpal = [];
-  for (const [x, y, z] of [[20, 9, -46], [46, 8, -30], [-13, 6, -48], [-46, 7, 24]]) {
+  for (const [x, y, z] of [[30, 32, -105], [98, 27, -60], [-45, 30, -110], [-105, 31, 10], [70, 34, 120], [-60, 30, 140]]) {
     gumpal.push(
-      { x, y, z, skala: 2.1 },
-      { x: x + 2.4, y: y - 0.4, z, skala: 1.5 },
-      { x: x - 2.3, y: y - 0.5, z, skala: 1.4 },
+      { x, y, z, skala: 6 },
+      { x: x + 7, y: y - 1.2, z, skala: 4.4 },
+      { x: x - 6.8, y: y - 1.5, z, skala: 4 },
     );
   }
   const awan = buatKembar(new THREE.IcosahedronGeometry(1, 1), bahanPolos('#fff3df'), gumpal);
@@ -618,12 +616,12 @@ export function buatDesa() {
     lentera.map((l) => ({ ...l, y: 1.55 })),
   );
   const cahayaTanah = buatKembar(cakram(0.5, 16), new THREE.MeshBasicMaterial({
-    map: pendar, color: '#ff8f45', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false,
+    fog: false, map: pendar, color: '#ff8f45', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false,
   }), lentera);
   const titikPendar = new THREE.BufferGeometry();
   titikPendar.setAttribute('position', new THREE.Float32BufferAttribute(lentera.flatMap((l) => [l.x, 1.75, l.z]), 3));
   const pendarLentera = new THREE.Points(titikPendar, new THREE.PointsMaterial({
-    map: pendar, color: '#ffa64d', size: 3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    fog: false, map: pendar, color: '#ffa64d', size: 3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   pendarLentera.frustumCulled = false;
   grup.add(kacaLentera, cahayaTanah, pendarLentera);
@@ -968,7 +966,7 @@ export function buatDesa() {
   const bentukKunang = new THREE.BufferGeometry();
   bentukKunang.setAttribute('position', new THREE.Float32BufferAttribute(asalKunang.flatMap((k) => [k.x, k.y, k.z]), 3));
   const kunang = new THREE.Points(bentukKunang, new THREE.PointsMaterial({
-    map: pendar, color: '#ffe9a0', size: 0.65, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    fog: false, map: pendar, color: '#ffe9a0', size: 0.65, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   kunang.frustumCulled = false;
   grup.add(kunang);
@@ -1105,6 +1103,13 @@ export function buatDesa() {
     ...batu.map((d) => bundar(d.x, d.z, 0.4 * d.skala)),
     ...lentera.map((l) => bundar(l.x, l.z, 0.15)),
   ];
+  // Yang menutupi pandangan kamera dari belakang tokoh.
+  const tinggi = [
+    bundar(0, 0, 4.4), bundar(KAVLING.cerita.x, KAVLING.cerita.z, 3.3), bundar(KAVLING.balai.x, KAVLING.balai.z, 2.6),
+    bundar(KAVLING.pasar.x, KAVLING.pasar.z, 2.5),
+    ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 2.1)),
+    ...pohon.map((d) => bundar(d.x, d.z, 1.35 * d.skala)),
+  ];
   // Titik berhenti tokoh di depan tiap tempat.
   const pintu = {
     gerbang: { x: 0, z: 14.4 },
@@ -1128,7 +1133,7 @@ export function buatDesa() {
   return {
     aturKampung,
     aturProyek,
-    grup, sasaran, tempat, lentera, rintangan, pintu, benda, aturCahaya, aturRumah, aturKebun, majukan, suasana,
+    grup, sasaran, tempat, lentera, rintangan, tinggi, pintu, benda, aturCahaya, aturRumah, aturKebun, majukan, suasana,
     aturAtap(kode) { bahanAtap.color.set(kode); },
   };
 }

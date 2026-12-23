@@ -1,0 +1,155 @@
+// alam.js: langit, laut, bukit jauh, pulau kecil, dan perahu di sekeliling desa.
+
+import * as THREE from 'three';
+import { JARI_DESA, KAMPUNG, TAMAN } from './pilihan.js';
+
+const PERMUKAAN = -1.15; // tinggi air laut
+const JARI_LANGIT = 330;
+const PULAU = [{ x: 0, z: 0, jari: JARI_DESA }, KAMPUNG, TAMAN];
+
+// Warna saat lentera masih sedikit (redup) dan saat desa sudah terang.
+const SUASANA = {
+  atas: ['#17324d', '#4f86a3'],
+  tengah: ['#5c6f86', '#a9c9c4'],
+  ufuk: ['#c08d7c', '#f3d3a4'],
+  laut: ['#6d86ab', '#ffffff'],
+};
+
+export function buatAlam(scene) {
+  const grup = new THREE.Group();
+  const darat = { posisi: [], warna: [] };
+  const c = new THREE.Color();
+  const letak = new THREE.Matrix4();
+  function tambah(tujuan, bentuk, warna, x, y, z, putar = 0) {
+    const g = bentuk.index ? bentuk.toNonIndexed() : bentuk;
+    g.applyMatrix4(letak.makeRotationY(putar).setPosition(x, y, z));
+    c.set(warna);
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 3) {
+      tujuan.posisi.push(p[i], p[i + 1], p[i + 2]);
+      tujuan.warna.push(c.r, c.g, c.b);
+    }
+  }
+  function jadikan(isi, bahan) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(isi.posisi, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(isi.warna, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, bahan);
+    m.frustumCulled = false;
+    grup.add(m);
+    return m;
+  }
+
+  // Langit: kubah yang selalu mengelilingi kamera.
+  const bentukLangit = new THREE.SphereGeometry(JARI_LANGIT, 20, 24);
+  bentukLangit.setAttribute('color', new THREE.BufferAttribute(new Float32Array(bentukLangit.attributes.position.count * 3), 3));
+  const langit = new THREE.Mesh(bentukLangit, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  langit.renderOrder = -1;
+  langit.frustumCulled = false;
+  grup.add(langit);
+
+  // Laut: dalam, lalu makin dangkal ke arah pantai.
+  const air = { posisi: [], warna: [] };
+  const cakram = (jari, sisi) => new THREE.CircleGeometry(jari, sisi).rotateX(-Math.PI / 2);
+  tambah(air, cakram(520, 40), '#2c7a94', 10, PERMUKAAN, 25);
+  PULAU.forEach((p, i) => tambah(air, cakram(p.jari + 11, 30), '#3b92a5', p.x, PERMUKAAN + 0.05 + i * 0.005, p.z));
+  PULAU.forEach((p, i) => tambah(air, cakram(p.jari + 5.5, 30), '#66b9bd', p.x, PERMUKAAN + 0.12 + i * 0.005, p.z));
+  const laut = jadikan(air, new THREE.MeshBasicMaterial({ vertexColors: true }));
+
+  // Pantai landai di tiap pulau.
+  for (const p of PULAU) tambah(darat, new THREE.CylinderGeometry(p.jari - 0.3, p.jari + 2.7, 1.1, 34, 1, true), '#e8cf9a', p.x, -0.85, p.z);
+
+  // Bukit di kejauhan. Letaknya tidak rata supaya terlihat alami.
+  for (let i = 0; i < 17; i++) {
+    const s = (i / 17) * Math.PI * 2 + (i % 3) * 0.09;
+    const r = 215 + (i % 4) * 14;
+    const besar = 26 + ((i * 7) % 5) * 7;
+    const x = 10 + Math.sin(s) * r;
+    const z = 25 + Math.cos(s) * r;
+    tambah(darat, new THREE.ConeGeometry(besar, besar * 0.85, 7), i % 2 ? '#5d8a72' : '#6b9478', x, PERMUKAAN + besar * 0.42, z, i);
+    tambah(darat, new THREE.ConeGeometry(besar * 0.7, besar * 0.5, 6), '#7aa07c', x + besar * 0.8, PERMUKAAN + besar * 0.25, z + 6, i * 2);
+  }
+  // Pulau kecil dengan pohon kelapa.
+  for (const [x, z, j] of [[-62, 34, 5], [-70, -34, 7], [44, -56, 6], [72, 42, 5.5], [-46, 84, 4.5]]) {
+    tambah(darat, new THREE.CylinderGeometry(j, j + 2, 1, 14), '#e8cf9a', x, PERMUKAAN + 0.4, z);
+    tambah(darat, new THREE.CylinderGeometry(j * 0.62, j * 0.8, 0.6, 11), '#7fa957', x, PERMUKAAN + 1.1, z);
+    for (const [dx, dz, t] of [[-1, 0.4, 4.4], [1.2, -0.5, 3.5]]) {
+      tambah(darat, new THREE.CylinderGeometry(0.12, 0.2, t, 5), '#8a6242', x + dx, PERMUKAAN + 1.2 + t / 2, z + dz);
+      for (let i = 0; i < 6; i++) {
+        const daun = new THREE.ConeGeometry(0.42, 2, 3).scale(1, 1, 0.35).rotateX(1.95).translate(0, -0.15, 0.95);
+        tambah(darat, daun, '#4f9159', x + dx, PERMUKAAN + 1.3 + t, z + dz, i * 1.047);
+      }
+    }
+  }
+  jadikan(darat, new THREE.MeshLambertMaterial({ vertexColors: true }));
+
+  // Perahu nelayan yang mengapung pelan.
+  const perahu = [[-48, 14, 0.7], [30, 47, 2.2], [40, -34, 4]].map(([x, z, putar]) => {
+    const isi = { posisi: [], warna: [] };
+    tambah(isi, new THREE.CylinderGeometry(1, 0.6, 0.7, 6).scale(0.8, 1, 2.4), '#a86b40', 0, 0.2, 0);
+    tambah(isi, new THREE.CylinderGeometry(0.06, 0.08, 3.2, 5), '#70452c', 0, 2, 0.2);
+    const layar = new THREE.BufferGeometry();
+    layar.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.9, 0.3, 0, 0.9, 2.1, 0, 3.5, 0.3, 0, 0.9, 2.1, 0, 0.9, 0.3, 0, 3.5, 0.3], 3));
+    tambah(isi, layar, '#fff3da', 0, 0, 0);
+    const m = jadikan(isi, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    m.position.set(x, PERMUKAAN, z);
+    m.rotation.y = putar;
+    return m;
+  });
+
+  // Garis ombak kecil.
+  const JUMLAH_OMBAK = 70;
+  const ombak = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(2.6, 0.16).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#d5eef0', transparent: true, opacity: 0.55, depthWrite: false }),
+    JUMLAH_OMBAK,
+  );
+  ombak.frustumCulled = false;
+  let n = 0;
+  for (let i = 0; n < JUMLAH_OMBAK && i < 600; i++) {
+    const s = i * 2.39996;
+    const r = 38 + ((i * 37) % 90);
+    const x = 10 + Math.sin(s) * r;
+    const z = 22 + Math.cos(s) * r;
+    if (PULAU.some((p) => Math.hypot(x - p.x, z - p.z) < p.jari + 5)) continue;
+    ombak.setMatrixAt(n, letak.makeRotationY(0.35 + (i % 5) * 0.06).setPosition(x, PERMUKAAN + 0.2, z));
+    n += 1;
+  }
+  ombak.count = n;
+  grup.add(ombak);
+
+  const kabut = new THREE.Fog('#f3d3a4', 175, 325); // laut menyatu dengan ufuk
+  scene.fog = kabut;
+  scene.add(grup);
+
+  const campur = (nama, t) => new THREE.Color(SUASANA[nama][0]).lerp(new THREE.Color(SUASANA[nama][1]), t);
+  return {
+    // t: 0 saat lentera belum ada, 1 saat desa sudah terang.
+    aturTerang(t) {
+      const atas = campur('atas', t);
+      const tengah = campur('tengah', t);
+      const ufuk = campur('ufuk', t);
+      const { position, color } = bentukLangit.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const y = Math.max(0, position.getY(i) / JARI_LANGIT);
+        if (y < 0.28) c.lerpColors(ufuk, tengah, y / 0.28);
+        else c.lerpColors(tengah, atas, Math.min(1, (y - 0.28) / 0.45));
+        color.setXYZ(i, c.r, c.g, c.b);
+      }
+      color.needsUpdate = true;
+      kabut.color.copy(ufuk);
+      laut.material.color.copy(campur('laut', t));
+    },
+    ikutiKamera(posisi) { langit.position.copy(posisi); },
+    suasana(waktu) {
+      const d = waktu / 1000;
+      ombak.position.x = Math.sin(d * 0.35) * 1.6;
+      ombak.material.opacity = 0.42 + Math.sin(d * 0.7) * 0.14;
+      perahu.forEach((p, i) => {
+        p.position.y = PERMUKAAN + Math.sin(d * 0.9 + i * 2) * 0.12;
+        p.rotation.z = Math.sin(d * 0.7 + i) * 0.05;
+      });
+    },
+  };
+}

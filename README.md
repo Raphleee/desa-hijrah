@@ -128,7 +128,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 
 | Berkas | Tugas |
 |---|---|
-| `js/main.js` | Kamera, sentuhan, cahaya, dan penyambung semua bagian |
+| `js/main.js` | Tiga cara kamera (atas, belakang tokoh, mata tokoh), sentuhan, cahaya, dan penyambung semua bagian |
 | `js/desa.js` | Bangunan, tanaman, lentera |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
@@ -137,6 +137,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/tetangga.js` | Penghubung ke server Perumahan Warga |
 | `js/bertemu.js` | Berkabar siapa yang sedang online |
 | `js/orang.js` | Tokoh warga lain di desa 3D |
+| `js/alam.js` | Langit, laut, bukit, pulau kecil, dan perahu |
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
 | `server/kelola-warga.mjs` | Alat admin: ganti nama atau hapus rumah |

@@ -7,6 +7,14 @@ import { buatTetangga } from './tetangga.js';
 
 const JARAK_MIN = 9;
 const JARAK_MAKS = 165;
+// Tiga cara melihat desa. Pilihannya diingat di perangkat ini.
+const CARA_PANDANG = [
+  { id: 'atas', nama: 'Kamera dari atas' },
+  { id: 'belakang', nama: 'Kamera dari belakang tokoh' },
+  { id: 'mata', nama: 'Kamera dari mata tokoh' },
+];
+const KUNCI_KAMERA = 'desa-hijrah-kamera-v1';
+const BIDANG = 42; // lebar pandang kamera dari atas, dalam derajat
 const BATAS_GESER = 32; // titik pandang tidak boleh lebih jauh dari ini dari pusat desa
 
 // Arah dan jarak kamera saat mendekati tiap tempat.
@@ -27,12 +35,13 @@ const SUDUT = {
 
 async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
-  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }] = await Promise.all([
+  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }] = await Promise.all([
     import('three'),
     import('../lib/MapControls.js'),
     import('./desa.js'),
     import('./tokoh.js'),
     import('./orang.js'),
+    import('./alam.js'),
   ]);
 
   const tenang = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,6 +55,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   matahari.position.set(-20, 26, 16);
   const desa = buatDesa();
   const tokoh = buatTokoh(desa.rintangan);
+  const alam = buatAlam(scene);
 
   const penanda = new THREE.Mesh(
     new THREE.RingGeometry(0.38, 0.55, 24).rotateX(-Math.PI / 2),
@@ -61,7 +71,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   panah.visible = false;
   scene.add(langit, matahari, desa.grup, tokoh.grup, penanda, panah);
 
-  const kamera = new THREE.PerspectiveCamera(42, 1, 1, 340);
+  const kamera = new THREE.PerspectiveCamera(BIDANG, 1, 1, 345);
 
   // MapControls: satu jari menggeser, dua jari memperbesar dan memutar.
   const kontrol = new MapControls(kamera, kanvas);
@@ -71,6 +81,19 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   kontrol.maxDistance = JARAK_MAKS;
   kontrol.minPolarAngle = 0.35;
   kontrol.maxPolarAngle = 1.25; // kamera tidak bisa masuk ke bawah tanah
+
+  let leluasa = true; // false selama popup terbuka
+  let pandangJauh = false; // sedang melihat seluruh desa
+  let cara = 'atas';
+  try {
+    cara = CARA_PANDANG.find((c) => c.id === localStorage.getItem(KUNCI_KAMERA))?.id ?? 'atas';
+  } catch { /* penyimpanan diblokir: mulai dari atas */ }
+  const dariAtas = () => cara === 'atas' || pandangJauh;
+  function aturLeluasa(nilai) {
+    leluasa = nilai;
+    kontrol.enabled = nilai && dariAtas();
+    document.body.classList.toggle('kamera-mata', cara === 'mata' && !pandangJauh);
+  }
 
   let perluGambar = true;
   const mintaGambar = () => { perluGambar = true; };
@@ -125,10 +148,11 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && (tokoh.jarakKe(l.k) < 9 || (l.milikku && tokoh.grup.position.z > 38));
     for (const l of label) {
       if (l.orang) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 26;
+      const kejauhan = !dariAtas() && l !== labelTugas && tokoh.jarakKe(l.k) > 30;
       titik.set(l.k.x, l.k.tinggi, l.k.z).project(kamera);
       const y = (1 - titik.y) / 2 * window.innerHeight;
       // Papan di balik judul halaman (120 px teratas) disembunyikan.
-      const terlihat = l.aktif && Math.abs(titik.x) < 1.05 && y > 120 && y < window.innerHeight && titik.z < 1;
+      const terlihat = l.aktif && !kejauhan && Math.abs(titik.x) < 1.05 && y > 120 && y < window.innerHeight && titik.z < 1;
       l.tombol.style.visibility = terlihat ? '' : 'hidden';
       if (!terlihat) continue;
       // Jaga agar papan tidak keluar dari tepi layar.
@@ -152,7 +176,6 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   let terbang = null;
   let turKe = 0; // nomor tur perayaan yang sedang berjalan
   let ikuti = true; // kamera mengikuti tokoh
-  let pandangJauh = false; // sedang melihat seluruh desa
   // Menggeser gambar agar bangunan tidak tertutup popup (nilai 0 sampai 1 dari layar).
   const geser = { x: 0, y: 0 };
 
@@ -165,7 +188,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   function keadaanKamera() {
     const s = new THREE.Spherical().setFromVector3(kamera.position.clone().sub(kontrol.target));
-    return { pusat: kontrol.target.clone(), jarak: s.radius, tinggi: s.phi, arah: s.theta, gx: geser.x, gy: geser.y };
+    return { pusat: kontrol.target.clone(), jarak: s.radius, tinggi: s.phi, arah: s.theta, gx: geser.x, gy: geser.y, bidang: kamera.fov };
   }
 
   function pasangKamera(k) {
@@ -173,6 +196,13 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     kamera.position.setFromSphericalCoords(k.jarak, k.tinggi, k.arah).add(k.pusat);
     geser.x = k.gx;
     geser.y = k.gy;
+    const bidang = k.bidang ?? BIDANG;
+    const dekat = bidang > BIDANG + 1 ? 0.15 : 1;
+    if (kamera.fov !== bidang || kamera.near !== dekat) {
+      kamera.fov = bidang;
+      kamera.near = dekat;
+      kamera.updateProjectionMatrix();
+    }
     pasangGeser();
     kamera.lookAt(k.pusat);
     kamera.updateMatrixWorld();
@@ -181,6 +211,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   // Habiskan sisa ayunan dari geseran terakhir, supaya kamera tidak hanyut lagi.
   function hentikanAyunan() {
+    if (kamera.position.distanceTo(kontrol.target) < 7) return; // kamera dekat tidak memakai kontrol peta
     kontrol.enableDamping = false;
     kontrol.update();
     kontrol.enableDamping = true;
@@ -200,7 +231,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     terbang.mulai ??= waktu;
     const { dari, tujuan, lama, mulai } = terbang;
     // Tokoh bisa saja sedang berjalan, jadi tujuannya ikut bergerak.
-    if (tujuan.keTokoh) tujuan.pusat.set(tokoh.grup.position.x, 1, tokoh.grup.position.z);
+    if (tujuan.keTokoh && dariAtas()) tujuan.pusat.set(tokoh.grup.position.x, 1, tokoh.grup.position.z);
+    else if (tujuan.keTokoh) Object.assign(tujuan, sudutTokoh());
     const t = Math.min(1, (waktu - mulai) / lama);
     const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
     const antara = (a, b) => a + (b - a) * e;
@@ -211,6 +243,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       arah: antara(dari.arah, tujuan.arah),
       gx: antara(dari.gx, tujuan.gx),
       gy: antara(dari.gy, tujuan.gy),
+      bidang: antara(dari.bidang, tujuan.bidang ?? BIDANG),
     });
     if (t === 1) terbang = null;
   }
@@ -224,7 +257,65 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     return { pusat: new THREE.Vector3(0, 0, sempit ? 0 : 1), jarak: sempit ? 138 : 78, tinggi: 0.98, arah: 0.42, gx: 0, gy: 0 };
   }
 
+  /* ---------- Kamera dari belakang dan dari mata tokoh ---------- */
+
+  const lihat = { arah: 0.42, belakang: 1.27, mata: 1.6, jarak: 6, lapang: 6, disentuh: 0 };
+  let tapakLalu = '';
+
+  // Ruang kosong di belakang tokoh sebelum tertutup pohon atau rumah.
+  function jarakLapang(x, z) {
+    const ux = Math.sin(lihat.arah);
+    const uz = Math.cos(lihat.arah);
+    const rumahIsi = labelTetangga.filter((l) => l.isi.textContent !== '').map((l) => ({ x: l.k.x, z: l.k.z, jari: 2 }));
+    let hasil = 12;
+    for (const r of [...desa.tinggi, ...rumahIsi]) {
+      const dx = r.x - x;
+      const dz = r.z - z;
+      const maju = dx * ux + dz * uz;
+      const samping2 = dx * dx + dz * dz - maju * maju;
+      if (maju <= 0 || samping2 >= r.jari * r.jari || Math.hypot(dx, dz) <= r.jari) continue;
+      hasil = Math.min(hasil, maju - Math.sqrt(r.jari * r.jari - samping2) - 0.3);
+    }
+    return hasil;
+  }
+
+  function sudutDekat() {
+    const { x, z } = tokoh.grup.position;
+    const bidang = kamera.aspect < 0.8 ? 66 : 56;
+    if (cara === 'belakang') {
+      // Kalau di belakang ada rumah, kamera mendekat dulu, lalu naik sedikit.
+      const jarak = THREE.MathUtils.clamp(lihat.lapang, 3.4, lihat.jarak);
+      const tinggi = Math.min(lihat.belakang, Math.max(0.95, Math.asin(Math.min(1, lihat.lapang / jarak))));
+      return { pusat: new THREE.Vector3(x, 1.65, z), jarak, tinggi, arah: lihat.arah, gx: 0, gy: 0, bidang, keTokoh: true };
+    }
+    // Titik pandang ditaruh satu langkah di depan mata.
+    const mendatar = Math.sin(lihat.mata);
+    return {
+      pusat: new THREE.Vector3(x - Math.sin(lihat.arah) * mendatar, 1.55 - Math.cos(lihat.mata), z - Math.cos(lihat.arah) * mendatar),
+      jarak: 1, tinggi: lihat.mata, arah: lihat.arah, gx: 0, gy: 0, bidang, keTokoh: true,
+    };
+  }
+
+  // Kamera berputar pelan mengikuti arah jalan, kecuali baru saja diputar dengan jari.
+  function ikutiDekat(dt, waktu, berjalan) {
+    const kemudi = tuas.x + (ditekan.has('ArrowRight') || ditekan.has('KeyD') ? 1 : 0) - (ditekan.has('ArrowLeft') || ditekan.has('KeyA') ? 1 : 0);
+    if (kemudi) lihat.arah -= kemudi * dt * 1.7;
+    else if (berjalan && !ditekan.size && tuas.jari === null && waktu - lihat.disentuh > 900) {
+      const tuju = tokoh.grup.rotation.y + Math.PI;
+      lihat.arah += Math.atan2(Math.sin(tuju - lihat.arah), Math.cos(tuju - lihat.arah)) * Math.min(1, dt * 2.6);
+    }
+    if (!ikuti) return;
+    const { x, z } = tokoh.grup.position;
+    const selisih = jarakLapang(x, z) - lihat.lapang;
+    lihat.lapang += Math.abs(selisih) < 0.02 ? selisih : selisih * Math.min(1, dt * 5);
+    const tapak = [cara, x, z, lihat.arah, lihat[cara], lihat.jarak, lihat.lapang, kamera.aspect].join();
+    if (tapak === tapakLalu) return;
+    tapakLalu = tapak;
+    pasangKamera(sudutDekat());
+  }
+
   function sudutTokoh() {
+    if (!dariAtas()) return sudutDekat();
     const { x, z } = tokoh.grup.position;
     const sempit = kamera.aspect < 0.8;
     return { pusat: new THREE.Vector3(x, 1, z), jarak: sempit ? 34 : 27, tinggi: 0.96, arah: 0.42, gx: 0, gy: 0, keTokoh: true };
@@ -278,6 +369,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   }
 
   function zoom(faktor) {
+    if (!dariAtas()) {
+      lihat.jarak = THREE.MathUtils.clamp(lihat.jarak * faktor, 3, 10);
+      return;
+    }
     const k = keadaanKamera();
     // Tekan berkali-kali: lanjutkan dari tujuan sebelumnya, bukan dari tengah jalan.
     const dasar = terbang ? { ...terbang.tujuan, pusat: terbang.tujuan.pusat.clone() } : k;
@@ -301,6 +396,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     // Dari pandangan jauh, kamera mendekat lagi ke tokoh.
     if (pandangJauh) {
       pandangJauh = false;
+      aturLeluasa(leluasa);
       terbangKe(sudutTokoh(), 900);
     }
     ikuti = true;
@@ -420,7 +516,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       const jarak = tokoh.jarakKe(tugas.letak);
       // Kambing harus dicari: papannya baru muncul kalau sudah dekat.
       labelTugas.aktif = tugas.jenis !== 'kambing' || jarak < 9;
-      if (kontrol.enabled && jarak < 1.7) saatMajuTugas(2);
+      if (leluasa && jarak < 1.7) saatMajuTugas(2);
       return;
     }
     if (tugas.jenis === 'kambing') {
@@ -437,7 +533,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       const s = tokoh.grup.rotation.y;
       b.position.set(t.x + Math.sin(s) * 0.5, 0.85, t.z + Math.cos(s) * 0.5);
     }
-    if (kontrol.enabled && tokoh.jarakKe(desa.pintu[`warga${tugas.tujuan}`]) < 1.2) {
+    if (leluasa && tokoh.jarakKe(desa.pintu[`warga${tugas.tujuan}`]) < 1.2) {
       berhentiJalan();
       saatMajuTugas(3);
     }
@@ -455,9 +551,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     berhentiJalan();
     turKe += 1;
     ikuti = true;
-    terbang = null;
+    if (dariAtas()) terbang = null;
     if (pandangJauh) {
       pandangJauh = false;
+      aturLeluasa(leluasa);
       terbangKe(sudutTokoh(), 900);
     }
   }
@@ -491,7 +588,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
   if (analog) {
     analog.addEventListener('pointerdown', (e) => {
-      if (tuas.jari !== null || !kontrol.enabled) return;
+      if (tuas.jari !== null || !leluasa) return;
       e.preventDefault();
       mulaiKemudi();
       tuas.jari = e.pointerId;
@@ -506,7 +603,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (!TOMBOL_ARAH[e.code] || !kontrol.enabled || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!TOMBOL_ARAH[e.code] || !leluasa || e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.body.classList.contains('mode-daftar')) return;
     e.preventDefault();
     if (!ditekan.size) mulaiKemudi();
@@ -544,7 +641,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     kepala.set(x, 1.2, z);
     pengintip.set(kamera.position, kepala.clone().sub(kamera.position).normalize());
     pengintip.far = kamera.position.distanceTo(kepala) - 0.8;
-    panah.visible = kontrol.enabled && pengintip.intersectObjects(desa.sasaran, false).length > 0;
+    panah.visible = leluasa && dariAtas() && pengintip.intersectObjects(desa.sasaran, false).length > 0;
     panah.position.set(x, 2.6, z);
   }
   const lantai = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -565,14 +662,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   kanvas.addEventListener('pointerdown', (e) => {
     jumlahJari += 1;
     // Sentuhan pengguna selalu menang atas gerak kamera otomatis.
-    if (kontrol.enabled) terbang = null;
+    if (leluasa && dariAtas()) terbang = null;
     tekan = jumlahJari === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
   });
   kanvas.addEventListener('pointerup', (e) => {
     jumlahJari = Math.max(0, jumlahJari - 1);
     const ketukan = tekan && !tekan.geser && e.button === 0 && performance.now() - tekan.t < 600;
     tekan = null;
-    if (!ketukan || !kontrol.enabled) return;
+    if (!ketukan || !leluasa) return;
     const siapa = pandangJauh ? null : orangDi(e);
     if (siapa) {
       temui(siapa);
@@ -590,9 +687,18 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   });
   kanvas.addEventListener('pointercancel', () => { jumlahJari = 0; tekan = null; });
   kanvas.addEventListener('pointermove', (e) => {
-    if (tekan && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) >= 9) {
+    if (tekan && !tekan.geser && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) >= 9) {
       tekan.geser = true;
-      ikuti = false; // pengguna ingin melihat-lihat; kamera ikut lagi saat tokoh berjalan
+      if (dariAtas()) ikuti = false; // pengguna ingin melihat-lihat; kamera ikut lagi saat tokoh berjalan
+      else Object.assign(tekan, { x: e.clientX, y: e.clientY }); // mulai memutar tanpa lompatan
+    }
+    if (tekan?.geser && leluasa && !dariAtas()) {
+      lihat.arah -= (e.clientX - tekan.x) * 0.006;
+      const batas = cara === 'mata' ? [1.15, 2.05] : [0.75, 1.5];
+      lihat[cara] = THREE.MathUtils.clamp(lihat[cara] - (e.clientY - tekan.y) * 0.004, ...batas);
+      lihat.disentuh = performance.now();
+      tekan.x = e.clientX;
+      tekan.y = e.clientY;
     }
     if (e.pointerType === 'mouse' && !e.buttons) kanvas.style.cursor = bangunanDi(e) ? 'pointer' : 'default';
   });
@@ -603,6 +709,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const t = Math.min(1, total / 14);
     langit.intensity = 1.55 + 0.65 * t;
     matahari.intensity = 1.7 + 0.9 * t;
+    alam.aturTerang(t);
     document.documentElement.style.setProperty('--redup', (0.85 * (1 - t)).toFixed(3));
     mintaGambar();
   }
@@ -638,7 +745,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const dt = Math.min(0.1, (waktu - lalu) / 1000);
     lalu = waktu;
 
-    if (kontrol.enabled) tokoh.arahkan(arahKemudi());
+    if (leluasa) tokoh.arahkan(arahKemudi());
     if (tuas.jari !== null) ikuti = true; // jari lain boleh menggeser, kamera tetap kembali
     const berjalan = tokoh.majukan(dt);
     if (orang.majukan(dt) || berjalan) mintaGambar();
@@ -651,7 +758,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
 
     if (terbang) {
       majukanTerbang(waktu);
-    } else if (kontrol.enabled) {
+    } else if (leluasa && !dariAtas()) {
+      ikutiDekat(dt, waktu, berjalan);
+    } else if (leluasa) {
       kontrol.update();
       ikutiTokoh(dt);
       batasiGeser();
@@ -661,11 +770,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     if (suasanaNyala && !tenang.matches && waktu - suasanaLalu > 32) {
       suasanaLalu = waktu;
       desa.suasana(waktu);
+      alam.suasana(waktu);
       mintaGambar();
     }
     if (!perluGambar) return;
     perluGambar = false;
     perbaruiPanah();
+    alam.ikutiKamera(kamera.position);
+    tokoh.grup.visible = cara !== 'mata' || !leluasa || pandangJauh || !ikuti || kamera.position.distanceTo(tokoh.grup.position) > 2.4;
     renderer.render(scene, kamera);
     perbaruiLabel();
   }
@@ -694,6 +806,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
         break;
       }
       tokoh.grup.position.set(x, 0, z);
+      if (!desa.pintu[id]) { // tamu datang dari luar dan menghadap gerbang
+        tokoh.grup.rotation.y = Math.PI;
+        tokoh.hadapKe(Math.PI);
+      }
+      // Kamera mata mulai menghadap jalan, bukan tembok rumah sendiri.
+      if (desa.pintu[id]) lihat.arah = cara === 'mata' ? Math.PI : 0.42;
+      else lihat.arah = 0;
+      lihat.lapang = jarakLapang(x, z);
       pasangKamera(rumahKamera());
     },
     aturTugas,
@@ -738,7 +858,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       mintaGambar();
     },
     dekati(id, langsung = false) {
-      kontrol.enabled = false;
+      aturLeluasa(false);
       ditekan.clear();
       lepasTuas();
       berhentiJalan();
@@ -751,13 +871,41 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       }
     },
     pulang(lama = 1100) {
-      kontrol.enabled = true;
+      aturLeluasa(true);
       ikuti = true;
       terbangKe(pandanganUtama(), lama);
+    },
+    // Berganti cara melihat. Mengembalikan namanya untuk diberitahukan.
+    gantiKamera() {
+      const baru = CARA_PANDANG[(CARA_PANDANG.findIndex((c) => c.id === cara) + 1) % CARA_PANDANG.length];
+      cara = baru.id;
+      const { x, z } = tokoh.grup.position;
+      const depan = tokoh.grup.rotation.y + Math.PI;
+      lihat.arah = depan;
+      lihat.lapang = jarakLapang(x, z);
+      // Membelakangi rumah: geser ke arah terdekat yang cukup lapang.
+      for (let i = 1; cara === 'belakang' && lihat.lapang < 5 && i <= 12; i++) {
+        const lama = lihat.arah;
+        lihat.arah = depan + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);
+        const baruLapang = jarakLapang(x, z);
+        if (baruLapang > lihat.lapang) lihat.lapang = baruLapang;
+        else lihat.arah = lama;
+      }
+      pandangJauh = false;
+      ikuti = true;
+      tapakLalu = '';
+      aturLeluasa(leluasa);
+      terbangKe(sudutTokoh(), 800);
+      try {
+        localStorage.setItem(KUNCI_KAMERA, cara);
+      } catch { /* berlaku sampai halaman ditutup */ }
+      return baru.nama;
     },
     // Berganti antara mengikuti tokoh dan melihat seluruh desa.
     gantiPandang() {
       pandangJauh = !pandangJauh;
+      tapakLalu = '';
+      aturLeluasa(leluasa);
       ikuti = true;
       terbangKe(pandanganUtama(), 900);
     },
@@ -768,6 +916,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       const l = desa.lentera[jumlah - 1];
       if (!l) return;
       const nomor = ++turKe;
+      ikuti = false; // kamera dekat tidak menarik pandangan kembali selama tur
       terbangKe({ ...sudutTempat('gerbang', false), pusat: new THREE.Vector3(l.x, 1.2, l.z), arah: 0.35, tinggi: 1.05 }, 1000);
       await new Promise((r) => { setTimeout(r, 2900); });
       // Berhenti kalau pengguna menyentuh layar atau membuka tempat lain.
@@ -775,7 +924,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       ikuti = true;
       terbangKe(pandanganUtama(), 1300);
     },
-    hentikanTur() { turKe += 1; },
+    hentikanTur() {
+      turKe += 1;
+      if (dariAtas() || ikuti) return;
+      ikuti = true;
+      tapakLalu = '';
+    },
     mulai() { renderer.setAnimationLoop(bingkai); },
     berhenti() { renderer.setAnimationLoop(null); },
   };

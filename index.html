@@ -21,6 +21,7 @@
   <link rel="modulepreload" href="js/desa.js">
   <link rel="modulepreload" href="js/tokoh.js">
   <link rel="modulepreload" href="js/orang.js">
+  <link rel="modulepreload" href="js/alam.js">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -42,6 +43,9 @@
   <div id="analog" aria-hidden="true"><span></span></div>
 
   <div class="kontrol" role="group" aria-label="Kontrol kamera">
+    <button type="button" id="tombol-kamera" aria-label="Ganti kamera: dari atas, dari belakang tokoh, atau dari mata tokoh">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4l1.6-2.5h6.8L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
+    </button>
     <button type="button" id="tombol-dekat" aria-label="Perbesar">+</button>
     <button type="button" id="tombol-jauh" aria-label="Perkecil">−</button>
     <button type="button" id="tombol-awal" aria-label="Lihat seluruh desa atau kembali ke tokohmu">

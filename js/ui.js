@@ -1390,6 +1390,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     tombolMode.addEventListener('click', () => aturMode(!modeDaftar));
     document.getElementById('tombol-dekat').addEventListener('click', () => { dunia.hentikanTur(); dunia.zoom(0.75); });
     document.getElementById('tombol-jauh').addEventListener('click', () => { dunia.hentikanTur(); dunia.zoom(1.33); });
+    document.getElementById('tombol-kamera').addEventListener('click', () => { dunia.hentikanTur(); kabari(`${dunia.gantiKamera()}. Geser layar untuk melihat sekeliling.`); });
     document.getElementById('tombol-awal').addEventListener('click', () => { dunia.hentikanTur(); dunia.gantiPandang(); });
   } else {
     tombolMode.hidden = true;

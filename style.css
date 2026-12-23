@@ -328,6 +328,7 @@ ul + .tukang, ul + .kemajuan { margin-top: 16px; }
 .kegiatan small { display: block; margin-top: 2px; }
 .kegiatan button { flex: none; }
 .barang-warna { display: flex; align-items: center; gap: 10px; }
+.kamera-mata :is(#tombol-dekat, #tombol-jauh) { display: none; }
 .contoh-warna { flex: none; width: 28px; height: 28px; border: 2px solid #d9c9a3; border-radius: 8px; }
 .lencana { flex: none; padding: 4px 10px; border-radius: 8px; background: var(--lentera); font-size: 0.88rem; font-weight: 700; }
 
