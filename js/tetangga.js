@@ -130,6 +130,10 @@ export function buatTetangga(alamat) {
       return hasil.baru;
     },
 
+    // Gudang, lapak, dan lomba. Aturannya dijaga server, lihat server/usaha.mjs.
+    lihatUsaha: () => minta('GET', 'usaha'),
+    usaha: (aksi, isi) => minta('POST', 'usaha', { aksi, ...isi }),
+
     async muat(kampung) {
       const nomor = ++urutan;
       try {

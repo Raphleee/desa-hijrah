@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import {
-  JARI_DESA as JARI_PULAU, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, TAMAN, WARNA_ATAP, kemajuanProyek,
+  JARI_DESA as JARI_PULAU, JELAJAH, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, TAMAN, WARNA_ATAP, kemajuanProyek,
 } from './pilihan.js';
 
 export const MAKS_TAMPIL = 40; // batas tanaman dan lentera yang digambar, demi HP lama
@@ -15,7 +15,22 @@ export const KAVLING = {
   kebun: { x: 15, z: 2, jari: 4.7, tinggi: 4.2 },
   balai: { x: -13.5, z: -11.5, jari: 3.6, tinggi: 5.4 },
   pasar: { x: -22.5, z: 12.5, jari: 3.6, tinggi: 4.6 },
+  bengkel: { x: -14, z: 23.2, jari: 3.4, tinggi: 4.6 },
+  hutan: { x: -26.5, z: -5, jari: 3.4, tinggi: 5.2 },
+  tambang: { x: 20, z: -20, jari: 3.4, tinggi: 5 },
+  dermaga: { x: 24.5, z: 20.5, jari: 2.2, tinggi: 3.6 },
 };
+// Tempat di Pulau Jelajah.
+const TEMPAT_JELAJAH = {
+  gua: { x: JELAJAH.x + 2.4, z: JELAJAH.z - 4, jari: 3.2, tinggi: 5.4 },
+  karang: { x: JELAJAH.x + 2, z: JELAJAH.z + 4.8, jari: 2.6, tinggi: 2.6 },
+  perahu: { x: JELAJAH.x - 6.8, z: JELAJAH.z, jari: 1.6, tinggi: 3 },
+};
+const POHON_JELAJAH = [[-3, -5.6], [-0.8, -7], [6.6, 0.4], [-3.6, 5.2]].map(([x, z], i) => ({ x: JELAJAH.x + x, z: JELAJAH.z + z, putar: i, skala: 0.85 + i * 0.1 }));
+// Perahu berlayar lurus dari dermaga ke Pulau Jelajah.
+const ARAH_LAYAR = Math.atan2(JELAJAH.x - KAVLING.dermaga.x, JELAJAH.z - KAVLING.dermaga.z);
+const searah = (k, jarak) => ({ x: k.x + Math.sin(ARAH_LAYAR) * jarak, z: k.z + Math.cos(ARAH_LAYAR) * jarak });
+const SANDAR = [searah(KAVLING.dermaga, 9.2), searah(JELAJAH, -13.6)];
 const PAPAN_KABAR = { x: 3.9, z: 9 };
 const PAPAN_PROYEK = { x: 30.4, z: -0.4 };
 
@@ -41,7 +56,11 @@ const POHON_KAMPUNG = [[-17.6, 60], [17.6, 60], [-15.4, 70], [15.4, 70], [-8, 43
 
 // Jalan berupa garis dari titik a ke titik b. Setiap rumah punya jalannya sendiri.
 const JALAN = [
-  ...Object.values(KAVLING).filter((k) => (k.x || k.z) && k !== KAVLING.pasar).map((k) => ({ a: { x: 0, z: 0 }, b: k, lebar: 2.4 })),
+  ...['gerbang', 'cerita', 'kebun', 'balai'].map((id) => ({ a: { x: 0, z: 0 }, b: KAVLING[id], lebar: 2.4 })),
+  { a: { x: -10.7, z: 14.6 }, b: KAVLING.bengkel, lebar: 2 },
+  { a: KAVLING.cerita, b: KAVLING.hutan, lebar: 2 },
+  { a: { x: 9.2, z: -17 }, b: KAVLING.tambang, lebar: 2 },
+  { a: { x: 10.7, z: 14.6 }, b: KAVLING.dermaga, lebar: 2 },
   { a: { x: 0, z: 0 }, b: { x: 8, z: -17 }, lebar: 2.4 },
   { a: { x: -19, z: -17 }, b: { x: 9.2, z: -17 }, lebar: 2.4 }, // perumahan
   { a: KAVLING.balai, b: { x: -13.5, z: -17 }, lebar: 2 },
@@ -61,6 +80,10 @@ const LAPANG = [
   { ...PAPAN_PROYEK, jari: 1.6 },
   { x: KAVLING.pasar.x + 1.6, z: KAVLING.pasar.z + 4.4, jari: 1.6 },
   { x: KAVLING.balai.x + 1.2, z: KAVLING.balai.z + 5, jari: 2.4 },
+  { x: KAVLING.bengkel.x + 1.2, z: KAVLING.bengkel.z + 4, jari: 1.4 },
+  { x: KAVLING.hutan.x + 4, z: KAVLING.hutan.z + 1.4, jari: 1.4 },
+  { x: KAVLING.tambang.x, z: KAVLING.tambang.z + 4, jari: 1.6 },
+  { x: SAWAH.x - 4, z: SAWAH.z - 3.4, jari: 1.2 },
   ...RUMAH_WARGA.map((r) => ({ x: r.x + 0.6, z: r.z + 2.8, jari: 1.6 })),
 ];
 
@@ -384,6 +407,127 @@ function pulauTaman(p) {
   p.tambah(cakram(2.6, 16), '#9cc96f', x, 0.08, z);
 }
 
+/* ---------- Tempat kerja ---------- */
+
+function bengkel(p, kaca) {
+  const { x, z } = KAVLING.bengkel;
+  p.di(x, z, 0.3);
+  kaca.di(x, z, 0.3);
+  p.tambah(kotak(4.4, 0.14, 3.2), '#b99a6d');
+  for (const px of [-2, 2]) for (const pz of [-1.4, 1.4]) p.tambah(kotak(0.18, 2.2, 0.18), WARNA.kayuTua, px, 0.1, pz);
+  p.tambah(kotak(4.2, 1.9, 0.14), WARNA.kayu, 0, 0.1, -1.4);
+  p.tambah(atap(5, 1.3, 4, 0.35), '#b9543f', 0, 2.3, 0);
+  // Tungku, landasan, dan meja kerja.
+  p.tambah(kotak(1.1, 1.1, 0.9), '#8f8b80', -1.25, 0.12, -0.75);
+  p.tambah(kotak(0.4, 2.6, 0.4), '#7d796f', -1.25, 1.2, -0.95);
+  kaca.tambah(kotak(0.55, 0.45, 0.06), '#ff9d4d', -1.25, 0.4, -0.28);
+  p.tambah(tabung(0.22, 0.28, 0.45, 7), WARNA.kayuTua, -0.35, 0.12, 0.55);
+  p.tambah(kotak(0.7, 0.22, 0.28), '#4b545c', -0.35, 0.57, 0.55);
+  p.tambah(kotak(1.5, 0.8, 0.7), WARNA.kayu, 1.05, 0.12, -0.5);
+  for (let i = 0; i < 3; i++) p.tambah(kotak(1.3, 0.08, 0.2), '#d9b37a', 1.05, 0.93 + i * 0.09, -0.5, { ry: i * 0.12 });
+}
+
+function hutan(p) {
+  const { x, z } = KAVLING.hutan;
+  p.di(x, z, 0.5);
+  // Tumpukan kayu gelondongan, tunggul, dan kapak.
+  const batang = (px, py, pz) => {
+    p.tambah(tabung(0.27, 0.27, 2.2, 7), WARNA.kayuTua, px - 1.1, py, pz, { rz: -Math.PI / 2 });
+    p.tambah(cakram(0.2, 7), '#e0b983', px + 1.11, py, pz, { rz: -Math.PI / 2 });
+  };
+  for (const [py, pz] of [[0.33, -0.55], [0.33, 0], [0.33, 0.55], [0.8, -0.28], [0.8, 0.28], [1.27, 0]]) batang(-0.9, py, pz);
+  for (const [px, pz] of [[1.5, 1.2], [1.7, -1.4], [-0.3, 2]]) {
+    p.tambah(tabung(0.34, 0.42, 0.42, 8), WARNA.kayuTua, px, 0.05, pz);
+    p.tambah(cakram(0.31, 8), '#e0b983', px, 0.48, pz);
+  }
+  p.tambah(kotak(0.08, 0.9, 0.08), '#b97a4c', 1.5, 0.45, 1.2, { rz: 0.5 });
+  p.tambah(kotak(0.32, 0.2, 0.06), '#aab4ba', 1.4, 0.42, 1.2, { rz: 0.5 });
+  // Pohon besar di belakangnya.
+  for (const [px, pz, s] of [[-2.7, -1.6, 1.15], [0.2, -2.9, 1.3], [2.4, -2.4, 1]]) {
+    p.tambah(tabung(0.24 * s, 0.36 * s, 1.5 * s, 6), WARNA.kayuTua, px, 0, pz);
+    p.tambah(new THREE.ConeGeometry(1.4 * s, 2.3 * s, 7), '#3f744d', px, 2.4 * s, pz);
+    p.tambah(new THREE.ConeGeometry(1 * s, 1.9 * s, 7), '#4f8a57', px, 3.7 * s, pz);
+  }
+}
+
+function tambang(p) {
+  const { x, z } = KAVLING.tambang;
+  p.di(x, z);
+  const batu = (j, w, px, py, pz, s) => p.tambah(new THREE.DodecahedronGeometry(j), w, px, py, pz, { rx: s, ry: s * 2 });
+  batu(2.1, '#9a958a', 0, 0.9, -1.5, 0.4);
+  batu(1.5, '#87837a', -1.9, 0.6, -1, 1.1);
+  batu(1.6, '#a7a296', 1.9, 0.7, -1.1, 0.8);
+  batu(1.2, '#b3ada0', 0.3, 2.5, -1.7, 0.2);
+  // Mulut tambang berbingkai kayu.
+  p.tambah(kotak(1.5, 1.7, 1.2), '#8a857b', 0, 0, 0.1);
+  p.tambah(kotak(1.1, 1.45, 0.06), '#27292c', 0, 0, 0.72);
+  for (const px of [-0.68, 0.68]) p.tambah(kotak(0.2, 1.65, 0.22), WARNA.kayuTua, px, 0, 0.75);
+  p.tambah(kotak(1.8, 0.22, 0.28), WARNA.kayuTua, 0, 1.6, 0.75);
+  // Rel dan gerobak bijih.
+  for (const px of [-0.3, 0.3]) p.tambah(kotak(0.07, 0.06, 2.2), '#5f676d', px, 0.12, 1.8);
+  for (let i = 0; i < 4; i++) p.tambah(kotak(0.9, 0.05, 0.16), WARNA.kayuTua, 0, 0.09, 1 + i * 0.52);
+  p.tambah(kotak(0.8, 0.5, 0.95), '#6d5a4a', 0, 0.3, 1.9);
+  for (const [px, pz, w] of [[-0.18, 1.7, '#c98253'], [0.2, 1.85, '#7e8a92'], [-0.05, 2.15, '#d59763']]) p.tambah(new THREE.OctahedronGeometry(0.24), w, px, 0.88, pz);
+  for (const [px, pz] of [[1.5, 1.1], [1.9, 0.6], [-1.6, 1]]) p.tambah(new THREE.OctahedronGeometry(0.28), '#c98253', px, 0.2, pz);
+}
+
+// Jembatan kayu pendek menuju perahu. Dipakai di dermaga dan di Pulau Jelajah.
+function titian(p, k, dari, sampai, putar) {
+  p.di(k.x, k.z, putar);
+  for (let i = 0; dari + i * 0.55 <= sampai; i++) p.tambah(kotak(1.7, 0.14, 0.48), i % 2 ? WARNA.kayu : '#b97a4c', 0, 0.02, dari + i * 0.55);
+  for (const px of [-0.8, 0.8]) for (let d = dari + 0.4; d <= sampai; d += 1.7) p.tambah(tabung(0.1, 0.1, 2.3, 6), WARNA.kayuTua, px, -1.6, d);
+}
+
+function dermaga(p, kaca) {
+  titian(p, KAVLING.dermaga, 1.4, 8, ARAH_LAYAR);
+  kaca.di(KAVLING.dermaga.x, KAVLING.dermaga.z, ARAH_LAYAR);
+  // Gubuk jala, tong ikan, dan joran.
+  p.tambah(kotak(1.3, 1.1, 1), '#7ea9b0', -1.5, 0.05, -0.2);
+  p.tambah(atap(1.8, 0.6, 1.5), WARNA.bata, -1.5, 1.15, -0.2);
+  p.tambah(tabung(0.3, 0.26, 0.6, 8), WARNA.kayuTua, 1.2, 0.05, 0.6);
+  p.tambah(cakram(0.25, 8), '#74bcc4', 1.2, 0.66, 0.6);
+  p.tambah(tabung(0.02, 0.04, 2.4, 5), '#b97a4c', 0.75, 0.2, 6.6, { rx: 0.6, rz: -0.7 });
+  p.tambah(tabung(0.06, 0.08, 1.5, 5), WARNA.kayuTua, 0.8, 0.1, 1.6);
+  kaca.tambah(tabung(0.16, 0.12, 0.32, 6), WARNA.nyala, 0.8, 1.6, 1.6);
+}
+
+function pulauJelajah(p, kaca) {
+  const { x, z, jari } = JELAJAH;
+  p.di(0, 0);
+  p.tambah(new THREE.CylinderGeometry(jari, jari - 0.6, 1.6, 24), '#7fb06a', x, -0.8, z);
+  p.tambah(cakram(3.4, 14), '#ecd6a4', x + 2.4, 0.03, z + 4.4);
+  jalan(p, { a: { x: x - 8, z }, b: { x: x + 1.6, z }, lebar: 1.8 });
+  jalan(p, { a: { x: x + 1.6, z: z - 1.6 }, b: { x: x + 1.6, z: z + 2 }, lebar: 1.6 });
+  titian(p, JELAJAH, 8.2, 12.4, ARAH_LAYAR + Math.PI);
+
+  // Gua: tiga pintu batu, sama seperti teka-tekinya.
+  const g = TEMPAT_JELAJAH.gua;
+  p.di(g.x, g.z);
+  kaca.di(g.x, g.z);
+  for (const [j, w, px, py, pz, s] of [[2, '#8d93a0', 0, 1, -1.7, 0.5], [1.6, '#7c828f', -2.2, 0.8, -1.3, 1.2], [1.6, '#989eab', 2.2, 0.8, -1.3, 0.9], [1.3, '#a5abb7', -0.3, 2.7, -1.2, 0.3]]) {
+    p.tambah(new THREE.DodecahedronGeometry(j), w, px, py, pz, { rx: s, ry: s * 2 });
+  }
+  p.tambah(kotak(4.2, 1.9, 1), '#868c99', 0, 0, 0.2);
+  for (const px of [-1.35, 0, 1.35]) {
+    p.tambah(lengkung(1, 1.6, 0.06), '#c9b98f', px, 0, 0.7);
+    p.tambah(lengkung(0.8, 1.45, 0.08), '#2b2f3a', px, 0, 0.72);
+    kaca.tambah(new THREE.OctahedronGeometry(0.1), WARNA.nyala, px, 1.78, 0.78);
+  }
+
+  // Laguna mutiara: karang dan kerang terbuka.
+  const k = TEMPAT_JELAJAH.karang;
+  p.di(k.x, k.z);
+  p.tambah(cakram(2.3, 14), '#58b7bd', 0, 0.08, 0);
+  p.tambah(cakram(1.5, 10), '#86d3d0', 0.2, 0.11, 0.1);
+  for (const [px, pz, w] of [[-1.5, -0.8, '#e8836b'], [-1.1, -1.2, '#f0a58a'], [1.6, -0.7, '#c97bb0'], [1.3, 1.1, '#e8836b']]) {
+    for (let i = 0; i < 3; i++) p.tambah(new THREE.ConeGeometry(0.13, 0.9, 5), w, px + (i - 1) * 0.16, 0.45, pz, { rz: (1 - i) * 0.4 });
+  }
+  p.tambah(new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.5, 0.8), '#f3d9c4', 0, 0.4, 0);
+  p.tambah(cakram(0.46, 8), '#fff1e4', 0, 0.36, 0);
+  p.tambah(new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 0.8), '#e9b9a0', 0, 0.55, -0.35, { rx: -1.1 });
+  p.tambah(new THREE.IcosahedronGeometry(0.17, 1), '#ffffff', 0, 0.5, 0.05);
+}
+
 const PETAK = { x: KAVLING.kebun.x + 0.2, z: KAVLING.kebun.z + 0.8, jari: 3.2 };
 
 function kebun(p) {
@@ -551,6 +695,11 @@ export function buatDesa() {
   pasar(p, kaca);
   papanKabar(p);
   pulauTaman(p);
+  bengkel(p, kaca);
+  hutan(p);
+  tambang(p);
+  dermaga(p, kaca);
+  pulauJelajah(p, kaca);
   for (const l of lentera) {
     p.di(l.x, l.z);
     p.tambah(tabung(0.06, 0.1, 1.5, 5), WARNA.kayuTua);
@@ -563,7 +712,7 @@ export function buatDesa() {
   );
 
   // 2. Pohon, semak, bunga liar, batu.
-  const pohon = [...cariTitik(72, 20, 32.2, acak, 2.3, lentera), ...POHON_KAMPUNG];
+  const pohon = [...cariTitik(72, 20, 32.2, acak, 2.3, lentera), ...POHON_KAMPUNG, ...POHON_JELAJAH];
   const semak = cariTitik(34, 7.5, 32.4, acak, 1.5, lentera);
   const bunga = cariTitik(90, 7, 32.6, acak, 0.7, lentera);
   const batu = cariTitik(16, 9, 32.4, acak, 1.4, lentera);
@@ -588,6 +737,8 @@ export function buatDesa() {
     { x: KAVLING.balai.x + 0.6, z: KAVLING.balai.z - 0.3, y: 0.09, skala: 9 },
     { x: KAVLING.pasar.x + 0.5, z: KAVLING.pasar.z - 0.3, y: 0.09, skala: 8 },
     { x: 1.2, z: -0.6, y: 0.09, skala: 17 },
+    ...['bengkel', 'hutan', 'tambang'].map((id) => ({ x: KAVLING[id].x + 0.5, z: KAVLING[id].z - 0.4, y: 0.09, skala: 9 })),
+    { x: TEMPAT_JELAJAH.gua.x + 0.5, z: TEMPAT_JELAJAH.gua.z - 0.4, y: 0.09, skala: 9 },
   ];
   grup.add(buatKembar(cakram(0.5, 14), new THREE.MeshBasicMaterial({
     map: pendar, color: '#1d3326', transparent: true, opacity: 0.55, depthWrite: false,
@@ -770,6 +921,19 @@ export function buatDesa() {
   ikan.tambah(cakram(0.52, 10), '#56a5b3', 2.12, 0.26, -0.55);
   for (const [x, z, s] of [[1.95, -0.4, 0.5], [2.3, -0.65, 2.2], [2.1, -0.85, 4]]) ikan.tambah(new THREE.OctahedronGeometry(0.11).scale(0.5, 0.35, 1.3), '#ee8a3c', x, 0.28, z, { ry: s });
 
+  // Hiasan buatan warga dari Bengkel.
+  const bangku = new Perakit();
+  bangku.tambah(kotak(1, 0.09, 0.36), '#c48d57', -0.98, 0.5, 1.05);
+  bangku.tambah(kotak(1, 0.36, 0.07), '#c48d57', -0.98, 0.66, 0.86);
+  for (const x of [-1.38, -0.58]) bangku.tambah(kotak(0.09, 0.42, 0.32), '#4b545c', x, 0.1, 1.05);
+  const lampion = new Perakit();
+  for (const x of [-1.45, 1.45]) lampion.tambah(tabung(0.05, 0.08, 2.5, 5), WARNA.kayuTua, x, 0.1, 2.35);
+  lampion.tambah(kotak(2.9, 0.04, 0.04), WARNA.kayuTua, 0, 2.5, 2.35);
+  for (const [i, x] of [-1, -0.35, 0.35, 1].entries()) {
+    lampion.tambah(new THREE.IcosahedronGeometry(0.21, 1), i % 2 ? '#fff6e6' : '#ffd6c4', x, 2.2, 2.35);
+    lampion.tambah(tabung(0.08, 0.08, 0.08, 6), WARNA.emas, x, 2.38, 2.35);
+  }
+
   const atapku = new THREE.Group();
   const bahanAtap = bahanPolos(WARNA.toska);
   const cerobong = new Perakit();
@@ -807,7 +971,7 @@ export function buatDesa() {
   const badan = [jadikan(gubuk), jadikan(rumahKayu), jadikan(rumahBata)];
   const jendelaBawah = jendelaRumah(0.8, 0.68);
   const pelengkap = { taman: jadikan(taman), buah: jadikan(kebunBuah) };
-  const hiasan = { lampu: jadikan(lampu), sumur: jadikan(sumur), ayam: jadikan(ayam), ikan: jadikan(ikan) };
+  const hiasan = { lampu: jadikan(lampu), sumur: jadikan(sumur), ayam: jadikan(ayam), ikan: jadikan(ikan), bangku: jadikan(bangku), lampion: jadikan(lampion) };
   const tukang = jadikan(perancah);
   rumahku.add(
     jadikan(halaman), ...badan, dindingBawah, meshBatu, jendelaBawah, lantaiAtas, atapku,
@@ -977,6 +1141,8 @@ export function buatDesa() {
     kampung: { ...PAPAN_KAMPUNG, jari: 1.8, tinggi: 3.4 },
     papan: { ...PAPAN_KABAR, jari: 1.8, tinggi: 3.4 },
     proyek: { ...PAPAN_PROYEK, jari: 1.8, tinggi: 3.4 },
+    sawah: { ...SAWAH, tinggi: 2.4 },
+    ...TEMPAT_JELAJAH,
     ...Object.fromEntries(PETAK_TETANGGA.map((k, i) => [`tetangga${i}`, { ...k, jari: 3, tinggi: 5 }])),
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 0.4, jari: 3, tinggi: 4 }])),
   };
@@ -1075,6 +1241,22 @@ export function buatDesa() {
     pos.needsUpdate = true;
   }
 
+  // Perahu penumpang ke Pulau Jelajah. Digerakkan dari main.js.
+  const rakitPerahu = new Perakit();
+  rakitPerahu.tambah(new THREE.CylinderGeometry(1, 0.6, 0.7, 6).scale(0.85, 1, 2.3), WARNA.kayu, 0, 0.2, 0);
+  rakitPerahu.tambah(kotak(1.2, 0.08, 3), '#d9b37a', 0, 0.5, 0);
+  rakitPerahu.tambah(tabung(0.06, 0.08, 3.2, 5), WARNA.kayuTua, 0, 0.5, -0.9);
+  for (const sisi of [0.02, -0.02]) {
+    const layar = new THREE.BufferGeometry();
+    const titik = [[0, 1.2, -0.8], [0, 1.2, 1.1], [0, 3.6, -0.8]];
+    layar.setAttribute('position', new THREE.Float32BufferAttribute((sisi > 0 ? titik : [...titik].reverse()).flat(), 3));
+    rakitPerahu.tambah(layar, WARNA.krem, sisi, 0, 0);
+  }
+  const perahu = new THREE.Mesh(rakitPerahu.bentuk(), bahanWarna);
+  perahu.position.set(SANDAR[0].x, 0, SANDAR[0].z);
+  perahu.rotation.y = ARAH_LAYAR;
+  grup.add(perahu);
+
   // 11. Yang tidak bisa ditembus tokoh, berupa lingkaran di tanah.
   const bundar = (x, z, jari) => ({ x, z, jari });
   const depan = (k, putar, jarak) => ({ x: k.x + Math.sin(putar) * jarak, z: k.z + Math.cos(putar) * jarak });
@@ -1092,6 +1274,10 @@ export function buatDesa() {
     bundar(PAPAN_KABAR.x, PAPAN_KABAR.z, 1),
     bundar(PAPAN_PROYEK.x, PAPAN_PROYEK.z, 1),
     bundar(TAMAN.x, TAMAN.z, 2.4),
+    ...['bengkel', 'hutan', 'tambang'].map((id) => bundar(KAVLING[id].x, KAVLING[id].z, 2.7)),
+    bundar(KAVLING.dermaga.x, KAVLING.dermaga.z + 1.5, 0.9),
+    bundar(TEMPAT_JELAJAH.gua.x, TEMPAT_JELAJAH.gua.z - 0.6, 2.4),
+    bundar(TEMPAT_JELAJAH.karang.x, TEMPAT_JELAJAH.karang.z, 2.2),
     bundar(KOLAM.x, KOLAM.z, KOLAM.jari + 0.3),
     bundar(SAWAH.x, SAWAH.z, 4.3),
     ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 1.9)),
@@ -1107,6 +1293,8 @@ export function buatDesa() {
   const tinggi = [
     bundar(0, 0, 4.4), bundar(KAVLING.cerita.x, KAVLING.cerita.z, 3.3), bundar(KAVLING.balai.x, KAVLING.balai.z, 2.6),
     bundar(KAVLING.pasar.x, KAVLING.pasar.z, 2.5),
+    ...['bengkel', 'hutan', 'tambang'].map((id) => bundar(KAVLING[id].x, KAVLING[id].z, 2.5)),
+    bundar(TEMPAT_JELAJAH.gua.x, TEMPAT_JELAJAH.gua.z - 0.6, 2.3),
     ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 2.1)),
     ...pohon.map((d) => bundar(d.x, d.z, 1.35 * d.skala)),
   ];
@@ -1120,6 +1308,14 @@ export function buatDesa() {
     kampung: { x: -1.6, z: 45.4 },
     pasar: depan(KAVLING.pasar, PUTAR_PASAR, 3.8),
     papan: depan(PAPAN_KABAR, 0.2, 1.8),
+    bengkel: depan(KAVLING.bengkel, 0.3, 3.6),
+    hutan: { x: KAVLING.hutan.x + 3.6, z: KAVLING.hutan.z + 1 },
+    tambang: { x: KAVLING.tambang.x, z: KAVLING.tambang.z + 3.8 },
+    dermaga: { x: KAVLING.dermaga.x - 0.4, z: KAVLING.dermaga.z - 1 },
+    sawah: { x: SAWAH.x - 4, z: SAWAH.z - 3.4 },
+    gua: { x: TEMPAT_JELAJAH.gua.x, z: TEMPAT_JELAJAH.gua.z + 2.9 },
+    karang: { x: TEMPAT_JELAJAH.karang.x - 1.8, z: TEMPAT_JELAJAH.karang.z - 2.2 },
+    perahu: { x: TEMPAT_JELAJAH.perahu.x, z: TEMPAT_JELAJAH.perahu.z },
     proyek: { x: PAPAN_PROYEK.x, z: PAPAN_PROYEK.z + 1.9 },
     ...Object.fromEntries(PETAK_TETANGGA.map((k, i) => [`tetangga${i}`, { x: k.x, z: k.z + 3.6 }])),
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 3 }])),
@@ -1133,6 +1329,7 @@ export function buatDesa() {
   return {
     aturKampung,
     aturProyek,
+    perahu, sandar: SANDAR, ditempatJelajah: (id) => Object.hasOwn(TEMPAT_JELAJAH, id),
     grup, sasaran, tempat, lentera, rintangan, tinggi, pintu, benda, aturCahaya, aturRumah, aturKebun, majukan, suasana,
     aturAtap(kode) { bahanAtap.color.set(kode); },
   };

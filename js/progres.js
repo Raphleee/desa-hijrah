@@ -1,6 +1,7 @@
 // progres.js: menyimpan, membaca, dan mereset progres di HP pengunjung.
 // Aturan utamanya: yang sudah didapat atau dibangun tidak pernah berkurang sendiri.
 
+import { KOIN_SULIT } from './usaha.js';
 import {
   JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAMBAHAN, WARNA_ATAP, WARNA_BAJU, rapikanRagam,
 } from './pilihan.js';
@@ -12,11 +13,13 @@ const kosong = () => ({
   cahaya: 0, // lentera yang menyala, dari sapaan harian
   sapaan: null, // tanggal terakhir menjawab "Sudah"
   bahan: 0, // bahan bangunan yang belum dipakai
-  koin: 0, // untuk belanja di Pasar
+  koin: 0, // seluruh koin yang pernah didapat dari kegiatan. Sisa koinnya dihitung server.
   punya: [], // id barang yang sudah dibeli
   ragam: [], // id barang yang sedang dipakai rumah
   sapa: null, // tanggal terakhir mendapat koin dari menyapa
   soal: null, // { tanggal, id, pilihan, benar }
+  sulit: null, // jawaban studi kasus, bentuknya sama dengan soal
+  gua: null, // jawaban teka-teki gua, bentuknya sama dengan soal
   kebun: { fase: 0, tanggal: null, panen: 0 }, // fase 0 kosong, 1 ditanam, 2 disiram
   bantu: null, // { tanggal, langkah }: 1 mencari, 2 mengantar, 3 selesai
   rumah: 0, // nomor tahap di TAHAP_RUMAH
@@ -52,8 +55,9 @@ export function rapikan(m) {
   if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
   hasil.ragam = rapikanRagam(m.ragam).filter((id) => hasil.punya.includes(id));
   hasil.sapa = tanggal(m.sapa);
-  if (tanggal(m.soal?.tanggal)) {
-    hasil.soal = { tanggal: m.soal.tanggal, id: idSah(m.soal.id) ? m.soal.id : null, pilihan: bilangan(m.soal.pilihan), benar: m.soal.benar === true };
+  for (const jenis of ['soal', 'sulit', 'gua']) {
+    const s = m[jenis];
+    if (tanggal(s?.tanggal)) hasil[jenis] = { tanggal: s.tanggal, id: idSah(s.id) ? s.id : null, pilihan: bilangan(s.pilihan), benar: s.benar === true };
   }
   if (Array.isArray(m.dibuka)) hasil.dibuka = m.dibuka.filter(idSah).slice(-500);
   if (m.kebun && typeof m.kebun === 'object') {
@@ -99,7 +103,8 @@ export function buatProgres() {
   simpan();
 
   const hariIni = (tanggal) => tanggal === tanggalLokal();
-  const soalHariIni = () => (hariIni(data.soal?.tanggal) ? data.soal : null);
+  const jawabanHariIni = (jenis) => (hariIni(data[jenis]?.tanggal) ? data[jenis] : null);
+  const soalHariIni = () => jawabanHariIni('soal');
   const langkahBantu = () => (hariIni(data.bantu?.tanggal) ? data.bantu.langkah : 0);
 
   function beriHadiah() {
@@ -116,7 +121,9 @@ export function buatProgres() {
   return {
     get cahaya() { return data.cahaya; },
     get bahan() { return data.bahan; },
-    get koin() { return data.koin; },
+    get koinTotal() { return data.koin; },
+    get sulit() { return jawabanHariIni('sulit'); },
+    get gua() { return jawabanHariIni('gua'); },
     get punya() { return data.punya; },
     get ragam() { return data.ragam; },
     get rumah() { return data.rumah; },
@@ -128,6 +135,7 @@ export function buatProgres() {
     get sapaanSudah() { return hariIni(data.sapaan); },
     get soal() { return soalHariIni(); },
     get langkahBantu() { return langkahBantu(); },
+    get pernahMisi() { return data.soal !== null; },
     get dibuka() { return data.dibuka; },
     get titipan() { return bagianTitipan(data); },
     get kebun() {
@@ -177,6 +185,15 @@ export function buatProgres() {
       return true;
     },
 
+    // Studi kasus dan teka-teki gua, masing-masing sekali sehari.
+    jawabLain(jenis, id, pilihan, benar) {
+      if (jawabanHariIni(jenis)) return false;
+      data[jenis] = { tanggal: tanggalLokal(), id, pilihan, benar };
+      if (jenis === 'sulit' && benar) data.koin += KOIN_SULIT;
+      simpan();
+      return true;
+    },
+
     rawatKebun() {
       const k = data.kebun;
       if (hariIni(k.tanggal)) return false;
@@ -205,12 +222,17 @@ export function buatProgres() {
       return true;
     },
 
-    beli(id) {
-      const b = PASAR.find((d) => d.id === id);
-      if (!b || data.punya.includes(id) || data.koin < b.harga || data.rumah < b.syarat) return false;
-      data.koin -= b.harga;
-      data.punya.push(id);
-      this.pakai(id);
+    aturKoin(n) {
+      data.koin = n;
+      simpan();
+    },
+
+    // Barang yang sudah dibayar di server. Mengembalikan true kalau ada yang baru.
+    terimaBarang(daftar) {
+      const baru = daftar.filter((id) => !data.punya.includes(id) && PASAR.some((b) => b.id === id));
+      if (!baru.length) return false;
+      data.punya.push(...baru);
+      simpan();
       return true;
     },
 

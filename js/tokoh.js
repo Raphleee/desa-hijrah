@@ -7,7 +7,7 @@ import { WARNA_BAJU, diDarat, diJembatanTaman } from './pilihan.js';
 /* ---------- Peta: kotak-kotak kecil, boleh dilewati atau tidak ---------- */
 
 const UKURAN = 0.5;
-const SISI = 192; // jumlah kotak ke samping: 192 x 0,5 = 96, sampai ujung Pulau Taman
+const SISI = 236; // jumlah kotak ke samping: 236 x 0,5 = 118, sampai ujung Pulau Jelajah
 const BARIS = 232; // jumlah kotak ke depan, sampai ujung kampung
 const AWAL = -34; // tepi kiri dan tepi belakang peta
 const BADAN = 0.35;

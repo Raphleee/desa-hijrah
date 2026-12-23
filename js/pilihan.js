@@ -16,7 +16,7 @@ export const TAMBAHAN = [
 
 /* ---------- Koin dan Pasar ---------- */
 
-// Koin hanya didapat dari bermain, tidak bisa dibeli dan tidak bisa dikirim ke orang lain.
+// Koin hanya didapat dari bermain, tidak bisa dibeli dengan uang.
 export const KOIN_KEGIATAN = 5; // untuk tiap kegiatan harian yang selesai
 export const KOIN_SAPA = 2; // sekali sehari, setelah menyapa warga yang sedang online
 
@@ -33,6 +33,9 @@ export const PASAR = [
   { id: 'sumur', jenis: 'hiasan', nama: 'Sumur', harga: 40, syarat: 0 },
   { id: 'ayam', jenis: 'hiasan', nama: 'Kandang ayam', harga: 50, syarat: 0 },
   { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0 },
+  // Buatan warga di Bengkel, tidak dijual di toko.
+  { id: 'bangku', jenis: 'hiasan', nama: 'Bangku kayu', buatan: true, syarat: 0 },
+  { id: 'lampion', jenis: 'hiasan', nama: 'Lampion mutiara', buatan: true, syarat: 0 },
 ];
 export const JENIS_BARANG = [
   { id: 'dinding', nama: 'Dinding', asli: 'Krem bawaan' },
@@ -117,12 +120,15 @@ export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di
 export const JARI_DESA = 34;
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
 export const TAMAN = { x: 51, z: 2, jari: 10 };
+export const JELAJAH = { x: 74, z: 24, jari: 9 }; // hanya bisa dicapai dengan perahu
+export const diJelajah = (x, z) => Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari;
 export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 1.6;
 export function diDarat(x, z, tepi = 0) {
   return Math.hypot(x, z) < JARI_DESA - tepi
     || Math.hypot(x - KAMPUNG.x, z - KAMPUNG.z) < KAMPUNG.jari - tepi
     || (Math.abs(x) < 1.5 - tepi * 0.4 && z > 30 && z < 43)
     || Math.hypot(x - TAMAN.x, z - TAMAN.z) < TAMAN.jari - tepi
+    || Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari - tepi
     || (Math.abs(z - TAMAN.z) < 1.5 - tepi * 0.4 && x > 30 && x < 43);
 }
 

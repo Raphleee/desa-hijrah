@@ -1,11 +1,11 @@
 // alam.js: langit, laut, bukit jauh, pulau kecil, dan perahu di sekeliling desa.
 
 import * as THREE from 'three';
-import { JARI_DESA, KAMPUNG, TAMAN } from './pilihan.js';
+import { JARI_DESA, JELAJAH, KAMPUNG, TAMAN } from './pilihan.js';
 
 const PERMUKAAN = -1.15; // tinggi air laut
 const JARI_LANGIT = 330;
-const PULAU = [{ x: 0, z: 0, jari: JARI_DESA }, KAMPUNG, TAMAN];
+const PULAU = [{ x: 0, z: 0, jari: JARI_DESA }, KAMPUNG, TAMAN, JELAJAH];
 
 // Warna saat lentera masih sedikit (redup) dan saat desa sudah terang.
 const SUASANA = {
@@ -71,7 +71,7 @@ export function buatAlam(scene) {
     tambah(darat, new THREE.ConeGeometry(besar * 0.7, besar * 0.5, 6), '#7aa07c', x + besar * 0.8, PERMUKAAN + besar * 0.25, z + 6, i * 2);
   }
   // Pulau kecil dengan pohon kelapa.
-  for (const [x, z, j] of [[-62, 34, 5], [-70, -34, 7], [44, -56, 6], [72, 42, 5.5], [-46, 84, 4.5]]) {
+  for (const [x, z, j] of [[-62, 34, 5], [-70, -34, 7], [44, -56, 6], [98, 56, 5.5], [-46, 84, 4.5]]) {
     tambah(darat, new THREE.CylinderGeometry(j, j + 2, 1, 14), '#e8cf9a', x, PERMUKAAN + 0.4, z);
     tambah(darat, new THREE.CylinderGeometry(j * 0.62, j * 0.8, 0.6, 11), '#7fa957', x, PERMUKAAN + 1.1, z);
     for (const [dx, dz, t] of [[-1, 0.4, 4.4], [1.2, -0.5, 3.5]]) {

@@ -1,0 +1,15 @@
+{
+  "name": "Desa Hijrah",
+  "short_name": "Desa Hijrah",
+  "description": "Desa 3D dari Quran Bercerita.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#4f7f93",
+  "theme_color": "#4f7f93",
+  "icons": [
+    { "src": "gambar/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "gambar/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

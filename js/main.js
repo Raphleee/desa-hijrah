@@ -2,7 +2,7 @@
 
 import { buatProgres } from './progres.js';
 import { buatUI, muatData } from './ui.js';
-import { JUMLAH_PETAK, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, diDarat } from './pilihan.js';
+import { JELAJAH, JUMLAH_PETAK, KAMPUNG, TAMAN, WARGA, WARNA_ATAP, diDarat, diJelajah } from './pilihan.js';
 import { buatTetangga } from './tetangga.js';
 
 const JARAK_MIN = 9;
@@ -27,6 +27,14 @@ const SUDUT = {
   pasar: { arah: 0.5, tinggi: 1.08, jarak: 15, y: 1.5 },
   papan: { arah: 0.3, tinggi: 1.12, jarak: 12, y: 1.4 },
   proyek: { arah: 0.3, tinggi: 0.95, jarak: 24, y: 0.8 },
+  bengkel: { arah: 0.45, tinggi: 1.1, jarak: 15, y: 1.5 },
+  hutan: { arah: 0.7, tinggi: 1.08, jarak: 17, y: 1.6 },
+  tambang: { arah: 0.3, tinggi: 1.1, jarak: 15, y: 1.5 },
+  dermaga: { arah: 0.2, tinggi: 0.95, jarak: 22, y: 0.8 },
+  sawah: { arah: 0.2, tinggi: 0.95, jarak: 17, y: 0.6 },
+  gua: { arah: 0.2, tinggi: 1.15, jarak: 15, y: 1.6 },
+  karang: { arah: 0.2, tinggi: 0.9, jarak: 13, y: 0.5 },
+  perahu: { arah: 0.3, tinggi: 1, jarak: 20, y: 0.8 },
   rumah: { arah: 0.42, tinggi: 1.1, jarak: 16, y: 1.8 },
   tokoh: { arah: 0.42, tinggi: 1.2, jarak: 7, y: 0.95 },
   kampung: { arah: 0.42, tinggi: 1.12, jarak: 14, y: 1.4 },
@@ -120,6 +128,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   // Dari desa, papan perumahan berada di atas jembatan supaya jalannya ketahuan.
   const labelKampung = label.at(-1);
   const DI_JEMBATAN = { x: 0, z: 37, tinggi: 1.6 };
+  // Papan tempat kerja hanya tampil di sekitar tokoh, supaya layar HP tidak penuh.
+  const NAMA_KERJA = {
+    bengkel: 'Bengkel', sawah: 'Sawah', hutan: 'Hutan Kayu', tambang: 'Tambang', dermaga: 'Dermaga', gua: 'Gua Teka-teki', karang: 'Pantai Mutiara', perahu: 'Perahu',
+  };
+  const labelKerja = Object.entries(NAMA_KERJA).map(([id, teks]) => buatLabel(teks, desa.tempat[id], () => kunjungi(id)));
+  label.push(...labelKerja);
   // Satu papan khusus yang menunjuk warga atau barang pada tugas hari ini.
   const labelTugas = buatLabel('', { x: 0, z: 0, tinggi: 0 }, () => kunjungi(tujuanTugas()));
   labelTugas.tombol.classList.add('label-tugas');
@@ -146,6 +160,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const terpasang = [];
     labelKampung.k = tokoh.grup.position.z > 38 ? desa.tempat.kampung : DI_JEMBATAN;
     for (const l of labelTetangga) l.aktif = l.isi.textContent !== '' && (tokoh.jarakKe(l.k) < 9 || (l.milikku && tokoh.grup.position.z > 38));
+    for (const l of labelKerja) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 19;
     for (const l of label) {
       if (l.orang) l.aktif = !pandangJauh && tokoh.jarakKe(l.k) < 26;
       const kejauhan = !dariAtas() && l !== labelTugas && tokoh.jarakKe(l.k) > 30;
@@ -251,6 +266,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   function rumahKamera() {
     // Layar tegak lebih sempit, jadi kamera berada lebih jauh.
     const sempit = kamera.aspect < 0.8;
+    if (diJelajah(tokoh.grup.position.x, tokoh.grup.position.z)) {
+      return { pusat: new THREE.Vector3(JELAJAH.x, 0, JELAJAH.z), jarak: sempit ? 52 : 34, tinggi: 0.9, arah: 0.42, gx: 0, gy: 0 };
+    }
     if (tokoh.grup.position.z > 38) {
       return { pusat: new THREE.Vector3(KAMPUNG.x, 0, KAMPUNG.z), jarak: sempit ? 88 : 50, tinggi: 0.9, arah: 0.42, gx: 0, gy: 0 };
     }
@@ -355,7 +373,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const t = kontrol.target;
     if (diDarat(t.x, t.z, 2) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 3 && t.x > 28 && t.x < 46)) return;
     // Kembali ke pulau yang paling dekat.
-    const pulau = t.x > 37 && t.z < 30 ? { ...TAMAN, jari: TAMAN.jari - 2 } : t.z > 37 ? { x: KAMPUNG.x, z: KAMPUNG.z, jari: KAMPUNG.jari - 2 } : { x: 0, z: 0, jari: BATAS_GESER };
+    const pulau = [{ x: 0, z: 0, jari: BATAS_GESER }, ...[TAMAN, KAMPUNG, JELAJAH].map((p) => ({ ...p, jari: p.jari - 2 }))]
+      .map((p) => ({ ...p, jauh: Math.hypot(t.x - p.x, t.z - p.z) - p.jari }))
+      .reduce((a, b) => (b.jauh < a.jauh ? b : a));
     const jauh = Math.hypot(t.x - pulau.x, t.z - pulau.z);
     if (jauh <= pulau.jari) return;
     const dx = (t.x - pulau.x) * (pulau.jari / jauh - 1);
@@ -438,7 +458,49 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     return hasil;
   }
 
+  /* ---------- Berlayar ke Pulau Jelajah ---------- */
+
+  const LAMA_LAYAR = 5.5; // detik
+  let berlayar = null;
+  let tujuanLayar = null; // tempat di seberang yang sebenarnya ingin didatangi
+
+  function naikPerahu() {
+    if (berlayar) return;
+    const { x, z } = tokoh.grup.position;
+    const pulang = diJelajah(x, z);
+    berhentiJalan();
+    pandangJauh = false;
+    ikuti = true;
+    aturLeluasa(true);
+    const [dari, ke] = pulang ? [desa.sandar[1], desa.sandar[0]] : desa.sandar;
+    berlayar = { t: 0, dari, ke, asal: { x, z }, tiba: desa.pintu[pulang ? 'dermaga' : 'perahu'], arah: Math.atan2(ke.x - dari.x, ke.z - dari.z) };
+    lihat.arah = berlayar.arah + Math.PI;
+    terbangKe(sudutTokoh(), 900);
+  }
+
+  function majukanLayar(dt) {
+    if (!berlayar) return;
+    berlayar.t = tenang.matches ? 1 : Math.min(1, berlayar.t + dt / LAMA_LAYAR);
+    const { t, dari, ke, tiba, arah } = berlayar;
+    const h = t * t * (3 - 2 * t);
+    const x = dari.x + (ke.x - dari.x) * h;
+    const z = dari.z + (ke.z - dari.z) * h;
+    desa.perahu.position.set(x, 0, z);
+    desa.perahu.rotation.y = arah;
+    tokoh.grup.position.set(x, 0.15, z);
+    tokoh.grup.rotation.y = arah;
+    mintaGambar();
+    if (t < 1) return;
+    berlayar = null;
+    tokoh.grup.position.set(tiba.x, 0, tiba.z);
+    terbangKe(sudutTokoh(), 700);
+    const id = tujuanLayar;
+    tujuanLayar = null;
+    if (id && desa.ditempatJelajah(id) === diJelajah(tiba.x, tiba.z)) kunjungi(id);
+  }
+
   function kunjungi(id) {
+    if (berlayar) return;
     if (id.startsWith('orang')) {
       temui(id.slice(5));
       return;
@@ -448,6 +510,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       jalanKe(tugas.letak.x, tugas.letak.z, null);
       return;
     }
+    // Tempat di seberang laut dicapai lewat perahu dulu.
+    const { x, z } = tokoh.grup.position;
+    if (desa.ditempatJelajah(id) !== diJelajah(x, z)) {
+      tujuanLayar = id;
+      id = diJelajah(x, z) ? 'perahu' : 'dermaga';
+    } else if (id !== 'dermaga' && id !== 'perahu') tujuanLayar = null;
     const p = desa.pintu[id];
     // Sudah di depan pintu, atau mengetuk dua kali karena tidak sabar: langsung masuk.
     if (menuju === id || tokoh.jarakKe(p) < 1.5) {
@@ -669,7 +737,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     jumlahJari = Math.max(0, jumlahJari - 1);
     const ketukan = tekan && !tekan.geser && e.button === 0 && performance.now() - tekan.t < 600;
     tekan = null;
-    if (!ketukan || !leluasa) return;
+    if (!ketukan || !leluasa || berlayar) return;
     const siapa = pandangJauh ? null : orangDi(e);
     if (siapa) {
       temui(siapa);
@@ -735,8 +803,12 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       kerapatan = 1;
       renderer.setPixelRatio(1);
       sesuaikanUkuran();
-    } else {
+    } else if (suasanaNyala) {
       suasanaNyala = false;
+    } else if (kerapatan > 0.7) {
+      kerapatan = 0.7; // pilihan terakhir: gambar agak kabur, tetapi jalannya tetap lancar
+      renderer.setPixelRatio(kerapatan);
+      sesuaikanUkuran();
     }
   }
 
@@ -745,7 +817,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     const dt = Math.min(0.1, (waktu - lalu) / 1000);
     lalu = waktu;
 
-    if (leluasa) tokoh.arahkan(arahKemudi());
+    majukanLayar(dt);
+    if (leluasa && !berlayar) tokoh.arahkan(arahKemudi());
     if (tuas.jari !== null) ikuti = true; // jari lain boleh menggeser, kamera tetap kembali
     const berjalan = tokoh.majukan(dt);
     if (orang.majukan(dt) || berjalan) mintaGambar();
@@ -763,7 +836,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
     } else if (leluasa) {
       kontrol.update();
       ikutiTokoh(dt);
-      batasiGeser();
+      if (!berlayar) batasiGeser();
     }
     if (desa.majukan(waktu)) mintaGambar();
     // Suasana cukup 30 kali per detik supaya hemat baterai.
@@ -790,6 +863,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
   return {
     zoom,
     kunjungi,
+    naikPerahu,
     // Tanpa nama tempat berarti tamu: mulai di luar gerbang, menghadap desa.
     mulaiDi(id) {
       const p = desa.pintu[id] ?? { x: 0, z: 24 };
@@ -843,7 +917,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas) {
       mintaGambar();
     },
     diKampung: () => tokoh.grup.position.z > 38,
-    posisi: () => tokoh.grup.position,
+    posisi: () => berlayar?.asal ?? tokoh.grup.position, // selama berlayar, yang dikabarkan tempat berangkatnya
     aturOrang(daftar, jeda) {
       orang.atur(daftar, jeda);
       mintaGambar();

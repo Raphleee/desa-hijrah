@@ -40,11 +40,19 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 { "id": "q11", "tanya": "Tulis pertanyaan", "pilihan": ["Satu", "Dua", "Tiga"], "jawaban": 2, "penjelasan": "Penjelasan singkat.", "sumber": "Nama sumber", "video": "nuh-1" }
 ```
 
+**Menambah studi kasus** (`data/soal-sulit.json`). Bentuknya sama, tanpa `video`. Berganti tiap hari, urut dari atas. Isi `sumber` hanya dengan rujukan yang sudah diperiksa.
+
+```json
+{ "id": "s14", "tanya": "Tulis kasusnya", "pilihan": ["Satu", "Dua", "Tiga"], "jawaban": 1, "penjelasan": "Penjelasan singkat.", "sumber": "QS. Nama Surah: ayat" }
+```
+
 **Menambah sapaan harian** (`data/sapaan.json`). `belum` adalah pesan lembut saat pengunjung memilih "Belum".
 
 ```json
 { "id": "s8", "tanya": "Sudah ... hari ini?", "teks": "Kalimat pendek.", "belum": "Tidak apa-apa, ..." }
 ```
+
+**Gambar saat link dibagikan** ada di `gambar/kartu.jpg` (1200 × 630), dan ikon aplikasi di `gambar/ikon-*.png`. Kalau alamat web berubah, ubah juga alamat `og:` di `index.html`.
 
 **Menulis di Papan Kabar** (`data/kabar.json`). Tampil mulai `tanggal`. `sampai` boleh dihapus kalau kabarnya tidak punya batas waktu. Video baru dan kemajuan proyek diumumkan sendiri.
 
@@ -56,7 +64,7 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 
 **Pengingat salat, doa, link channel** ada di `data/konfigurasi.json`.
 
-**Harga rumah, barang Pasar, proyek bersama, nama warga, dan letak kambing** ada di `js/pilihan.js`. Setelah mengubahnya, nyalakan ulang server.
+**Harga rumah, barang Pasar, proyek bersama, nama warga, dan letak kambing** ada di `js/pilihan.js`. **Profesi, resep, harga barang, tenaga, batas lapak, dan poin lomba** ada di `js/usaha.js`. Setelah mengubah salah satunya, nyalakan ulang server.
 
 ## Aturan permainan
 
@@ -64,7 +72,14 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Bahan misi cerita didapat dari jawaban yang benar, bukan dari membuka video. Menonton tidak wajib.
 - Gubuk > rumah kayu (6) > rumah bata (15) > lantai dua (30). Kalau tiga kegiatan selesai setiap hari, lantai dua jadi di hari ke-18.
 - Tiap kegiatan juga memberi 5 koin. Menyapa warga yang sedang online memberi 2 koin, sekali sehari.
-- Koin dipakai di Pasar untuk cat dinding, bentuk atap, dan hiasan halaman. Barangnya langsung terpasang. Koin tidak dijual, tidak bisa dikirim, dan tidak bisa ditukar uang.
+- Studi kasus memberi 10 koin kalau benar, sekali sehari.
+- Koin dipakai di Pasar untuk barang rumah dan berdagang. Koin tidak dijual dan tidak bisa ditukar uang.
+- Profesi: petani, nelayan, tukang kayu, pandai besi. Memilih pertama kali gratis, menggantinya 30 koin. Semua tempat kerja terbuka, tetapi hasil terbanyak ada di tempat profesinya.
+- Tenaga 10 sehari. Menekan tepat di bagian hijau menambah 1 hasil.
+- Hasil kerja diolah di Bengkel. Tiap profesi membuat barang yang berbeda, jadi warga saling membutuhkan.
+- Lapak warga: penjual menentukan harga (1 sampai 200 koin), paling banyak 5 titipan. Yang tidak laku 14 hari kembali ke gudang. Pedagang desa selalu membeli dan menjual dengan harga tetap.
+- Lomba blok: poin dari misi benar (3), studi kasus benar (5), balok proyek (2), dan barang olahan yang disumbangkan (1, paling banyak 5 sehari). Mulai lagi tiap Senin. Yang dibandingkan rata-rata tiap blok, dan baru tampil kalau ada dua blok berisi minimal 3 rumah.
+- Pulau Jelajah dicapai dengan perahu dari Dermaga. Isinya Pantai Mutiara dan Gua Teka-teki, yang soalnya diambil dari `data/soal.json`.
 - Proyek bersama: jawaban misi yang benar memberi hak memasang 1 balok sehari. Urutannya Jembatan Taman (15), Taman Bunga (30), Air Mancur (45). Pulau Taman baru bisa didatangi setelah jembatannya jadi.
 - Bangunan jadi keesokan harinya. Yang sudah dibangun tidak pernah hilang.
 - Sapaan "Sudah" menyalakan satu lentera sehari. Lentera tidak memengaruhi rumah.
@@ -106,13 +121,14 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 - Cadangan dibuat sekali sehari di `server/data-kampung/cadangan-harian/`, 14 hari terakhir. Untuk memakainya: tutup jendela server, pindahkan `kampung.db`, `kampung.db-wal`, dan `kampung.db-shm` ke folder lain, salin satu cadangan ke `data-kampung/` dengan nama `kampung.db`, lalu nyalakan server. Cadangan ini masih di laptop yang sama, jadi sesekali salin ke flashdisk.
 - Kode pemulihan dibuat warga sendiri di popup rumahnya. Server menyimpan sidik kodenya dan salinan bahan, kebun, serta tahap rumah. Jawaban sapaan, lentera, dan daftar tontonan tidak ikut dikirim. Admin tidak bisa melihat kodenya.
 - Untuk proyek bersama, server menyimpan jumlah balok dan rumah mana yang sudah memasang (7 hari). Penyumbangnya tidak pernah ditampilkan. Server tidak bisa memeriksa jawaban soalnya, hanya membatasi satu balok sehari.
+- Koin, gudang, profesi, lapak, dan lomba dihitung server (`server/usaha.mjs`). Koin dari kegiatan dilaporkan HP dan dibatasi 45 sehari, supaya angka yang diubah sendiri tidak merusak pasar. Jawaban soal tetap tidak bisa diperiksa server.
 - Yang disimpan: nama rumah yang diketik, bentuk rumah, barang Pasar yang dipakai, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
 - Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
 - Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
 ## Wajib sebelum publikasi
 
 - [ ] Ganti semua `[ISI: sumber terverifikasi]` di `data/konfigurasi.json` dengan teks dari sumber terpercaya.
-- [ ] Periksa semua soal, jawaban, dan sumber di `data/soal.json`.
+- [ ] Periksa semua soal, jawaban, dan sumber di `data/soal.json` dan `data/soal-sulit.json`.
 - [ ] Periksa kembali teks sapaan dan pengingat salat.
 - [ ] Coba di minimal satu HP sungguhan.
 
@@ -132,6 +148,8 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/desa.js` | Bangunan, tanaman, lentera |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
+| `js/usaha.js` | Aturan profesi, barang, harga, dan lomba blok |
+| `js/ui-usaha.js` | Menu kerja, bengkel, lapak, lomba, studi kasus, dan gua |
 | `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
 | `js/progres.js` | Simpan, baca, dan reset progres |
 | `js/tetangga.js` | Penghubung ke server Perumahan Warga |

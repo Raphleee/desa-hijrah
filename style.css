@@ -328,6 +328,17 @@ ul + .tukang, ul + .kemajuan { margin-top: 16px; }
 .kegiatan small { display: block; margin-top: 2px; }
 .kegiatan button { flex: none; }
 .barang-warna { display: flex; align-items: center; gap: 10px; }
+.aksi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; max-width: 60%; }
+.aksi button { padding-inline: 14px; }
+.baris-kedua { display: block; font-weight: 400; margin-top: 2px; }
+.pilih[aria-pressed="true"] small { color: inherit; }
+.tiga { grid-template-columns: repeat(3, 1fr); }
+.tiga .pilih { padding: 10px 6px; text-align: center; line-height: 1.25; }
+.formulir-nama h3 { margin: 0; }
+.formulir-nama .dua label { display: block; margin-bottom: 6px; }
+.sasaran { position: relative; height: 26px; margin-bottom: 8px; border-radius: 13px; background: var(--krem); overflow: hidden; }
+.tengah { position: absolute; inset: 0 37%; background: #8db662; }
+.jarum { position: absolute; top: 0; bottom: 0; width: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--tinta); }
 .kamera-mata :is(#tombol-dekat, #tombol-jauh) { display: none; }
 .contoh-warna { flex: none; width: 28px; height: 28px; border: 2px solid #d9c9a3; border-radius: 8px; }
 .lencana { flex: none; padding: 4px 10px; border-radius: 8px; background: var(--lentera); font-size: 0.88rem; font-weight: 700; }
@@ -338,7 +349,7 @@ section > .tanya + button { margin-top: 14px; }
 .formulir-nama { display: grid; gap: 10px; }
 .formulir-nama label { font-weight: 700; }
 .formulir-nama p { margin: 0; }
-:is(#nama-rumah, #kode-pulih) {
+:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak) {
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
@@ -350,7 +361,7 @@ section > .tanya + button { margin-top: 14px; }
   font-size: 1.05rem; /* di bawah 16 px, iPhone memperbesar layar sendiri */
 }
 #kode-pulih { letter-spacing: 0.08em; text-transform: uppercase; }
-:is(#nama-rumah, #kode-pulih):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
+:is(#nama-rumah, #kode-pulih, #barang-lapak, #jumlah-lapak, #harga-lapak):focus { outline: 3px solid var(--toska); outline-offset: 1px; }
 .kotak .tombol-teks + .tombol-teks { display: block; }
 
 .soal { padding: 16px; border-radius: 16px; background: #fdeec4; outline: none; }
