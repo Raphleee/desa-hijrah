@@ -41,6 +41,8 @@ export const tingkatDesa = (penduduk) => TINGKAT_DESA.findLastIndex((t) => pendu
 
 // Koin hanya didapat dari bermain, tidak bisa dibeli dengan uang.
 export const KOIN_KEGIATAN = 5; // untuk tiap kegiatan harian yang selesai
+export const KOIN_ARENA = 5; // tiap permainan di Hutan Rimba, sekali sehari kalau sasarannya tercapai
+export const KOIN_BUNGA = 10; // sekali sehari, setelah semua bunga langka ditemukan
 export const KOIN_SAPA = 2; // sekali sehari, setelah menyapa warga yang sedang online
 
 // Barang di Pasar. Dinding dan bentuk atap dipakai satu per satu, hiasan boleh semuanya.
@@ -59,22 +61,38 @@ export const PASAR = [
   { id: 'ikan', jenis: 'hiasan', nama: 'Kolam ikan', harga: 70, syarat: 0, guna: 'Panen 3 ikan tiap hari.' },
   // Buatan warga di Bengkel, tidak dijual di toko.
   { id: 'sepeda', jenis: 'kendaraan', nama: 'Sepeda', harga: 60, syarat: 0, guna: 'Berkeliling lebih cepat.' },
+  { id: 'skuter', jenis: 'kendaraan', nama: 'Skuter listrik', harga: 140, syarat: 0, guna: 'Lebih cepat daripada sepeda.' },
+  { id: 'kuda', jenis: 'kendaraan', nama: 'Kuda cokelat', harga: 240, syarat: 0, guna: 'Paling cepat, bisa dipakai di Lintasan Kuda.' },
+  { id: 'kuda-putih', jenis: 'kendaraan', nama: 'Kuda putih', harga: 320, syarat: 0, guna: 'Secepat kuda cokelat, tampil beda.' },
+  // Aksesori tokoh. Dipasang lewat Penampilan atau langsung dari Pasar, terlihat oleh warga lain.
+  { id: 'jubah', jenis: 'aksesori', slot: 'aksesori', nama: 'Jubah panjang', harga: 60, syarat: 0 },
+  { id: 'selempang', jenis: 'aksesori', slot: 'aksesori', nama: 'Tas selempang', harga: 35, syarat: 0 },
+  { id: 'keranjang', jenis: 'aksesori', slot: 'aksesori', nama: 'Keranjang buah', harga: 40, syarat: 0 },
+  { id: 'busur', jenis: 'aksesori', slot: 'aksesori', nama: 'Busur di punggung', harga: 75, syarat: 0 },
+  { id: 'kacamata-hitam', jenis: 'aksesori', slot: 'hias', nama: 'Kacamata hitam', harga: 30, syarat: 0 },
+  { id: 'headphone', jenis: 'aksesori', slot: 'hias', nama: 'Headphone', harga: 50, syarat: 0 },
+  { id: 'masker', jenis: 'aksesori', slot: 'hias', nama: 'Masker', harga: 20, syarat: 0 },
+  { id: 'pin-emas', jenis: 'aksesori', slot: 'hias', nama: 'Pin emas', harga: 90, syarat: 0 },
   { id: 'bangku', jenis: 'hiasan', nama: 'Bangku kayu', buatan: true, syarat: 0, guna: 'Tempat bersantai. Rumah lebih nyaman.' },
   { id: 'lampion', jenis: 'hiasan', nama: 'Lampion mutiara', buatan: true, syarat: 0, guna: 'Menghias malam. Rumah lebih nyaman.' },
 ];
 export const JENIS_BARANG = [
   { id: 'kendaraan', nama: 'Kendaraan', asli: null },
+  { id: 'aksesori', nama: 'Aksesori tokoh', asli: null },
   { id: 'dinding', nama: 'Dinding', asli: 'Krem bawaan' },
   { id: 'bentuk', nama: 'Bentuk atap', asli: 'Limas bawaan' },
   { id: 'hiasan', nama: 'Hiasan halaman', asli: null },
 ];
+
+export const KENDARAAN = PASAR.filter((b) => b.jenis === 'kendaraan').map((b) => b.id);
+const BUKAN_RUMAH = new Set(['kendaraan', 'aksesori']); // milik tokoh, bukan bagian rumah
 
 // Barang yang sedang dipakai rumah: yang tidak dikenal dibuang, dinding dan atap paling banyak satu.
 export function rapikanRagam(daftar) {
   if (!Array.isArray(daftar)) return [];
   const dipakai = new Set();
   return PASAR.filter((b) => {
-    if (!daftar.includes(b.id) || dipakai.has(b.jenis) || b.jenis === 'kendaraan') return false; // sepeda bukan bagian rumah
+    if (!daftar.includes(b.id) || dipakai.has(b.jenis) || BUKAN_RUMAH.has(b.jenis)) return false;
     if (b.jenis !== 'hiasan') dipakai.add(b.jenis);
     return true;
   }).map((b) => b.id);
@@ -144,9 +162,36 @@ export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di
 
 // Bentuk daratan: pulau desa, pulau perumahan, Pulau Taman, dan jembatan di antaranya.
 export const JARI_DESA = 34;
+export const SETENGAH_JEMBATAN = 1.9; // setengah lebar jembatan
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
 export const TAMAN = { x: 51, z: 2, jari: 10 };
 export const JELAJAH = { x: 74, z: 24, jari: 9 }; // hanya bisa dicapai dengan perahu
+
+// Hutan Rimba di barat desa: air terjun, telaga, lintasan kuda, lapangan panah, dan kebun buah.
+export const RIMBA = { x: -64, z: -10, jari: 22 };
+export const TELAGA = { x: RIMBA.x - 4, z: RIMBA.z - 9, jari: 5.6 };
+export const JALUR_KUDA = { x: RIMBA.x, z: RIMBA.z + 9.5, rx: 14, rz: 7.5 };
+const LEBAR_RENANG = 4.5; // laut di sekeliling Rimba yang boleh direnangi
+export const diRimba = (x, z) => Math.hypot(x - RIMBA.x, z - RIMBA.z) < RIMBA.jari + LEBAR_RENANG;
+const diJembatanRimba = (x, z, tepi = 0) => Math.abs(z - RIMBA.z) < SETENGAH_JEMBATAN - tepi * 0.4 && x > -44 && x < -30;
+
+// Kedalaman air di satu titik: null kalau kering. "dasar" tinggi pijakan, "muka" tinggi permukaan air.
+export function airDi(x, z) {
+  const t = TELAGA.jari - Math.hypot(x - TELAGA.x, z - TELAGA.z);
+  if (t > 0) return { dasar: -0.95 * Math.min(1, t / 1.2), muka: 0.12, renang: t > 0.9 };
+  const d = Math.hypot(x - RIMBA.x, z - RIMBA.z) - RIMBA.jari + 0.3;
+  if (d <= 0 || d >= LEBAR_RENANG + 0.3 || diJembatanRimba(x, z)) return null;
+  const n = Math.min(1, d / 2.8);
+  return { dasar: -0.1 - 1.95 * n, muka: -1, renang: n > 0.85 };
+}
+
+// Lima bunga langka tersembunyi di Rimba. Letaknya berganti tiap hari, sama untuk semua orang.
+export const JUMLAH_BUNGA = 5;
+const SEMBUNYI = [[-17.5, 3], [-11, -14.5], [3.4, -18.6], [18.3, -7], [0, 9.5], [17, 11.5], [-9, 18.4], [-4, -9], [8, -14], [-19, -5.5], [5, 24.4], [-24.6, 2]];
+export function letakBunga(hari) {
+  const awal = (hari * 5) % SEMBUNYI.length;
+  return Array.from({ length: JUMLAH_BUNGA }, (_, i) => SEMBUNYI[(awal + i * 7) % SEMBUNYI.length]).map(([x, z]) => ({ x: RIMBA.x + x, z: RIMBA.z + z }));
+}
 
 // Blok perumahan tersusun berpetak dan semuanya ada di peta yang sama. Blok 1 adalah KAMPUNG.
 // Blok berikutnya mengitari blok sebelumnya, jadi selalu bersebelahan: 5 blok di putaran pertama, 9 di putaran kedua.
@@ -181,20 +226,22 @@ function diBlok(x, z, tepi, jumlah) {
   const dx = x - KAMPUNG.x - kol * SEL_BLOK;
   const dz = z - KAMPUNG.z - baris * SEL_BLOK;
   if (Math.hypot(dx, dz) < KAMPUNG.jari - tepi) return true;
-  const setengah = 1.5 - tepi * 0.4; // jembatan antarblok
+  const setengah = SETENGAH_JEMBATAN - tepi * 0.4; // jembatan antarblok
   return (Math.abs(dz - 1.9) < setengah && Math.abs(dx) > 17 && nomorDiSel(kol + Math.sign(dx), baris) <= jumlah)
     || (Math.abs(dx) < setengah && Math.abs(dz) > 17 && nomorDiSel(kol, baris + Math.sign(dz)) <= jumlah);
 }
 
 export const diJelajah = (x, z) => Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari;
-export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 1.6;
+export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 2;
 export function diDarat(x, z, tepi = 0, jumlahBlok = 1) {
   return Math.hypot(x, z) < JARI_DESA - tepi
     || diBlok(x, z, tepi, jumlahBlok)
-    || (Math.abs(x) < 1.5 - tepi * 0.4 && z > 30 && z < 43)
+    || (Math.abs(x) < SETENGAH_JEMBATAN - tepi * 0.4 && z > 30 && z < 43)
+    || Math.hypot(x - RIMBA.x, z - RIMBA.z) < RIMBA.jari - tepi
+    || diJembatanRimba(x, z, tepi)
     || Math.hypot(x - TAMAN.x, z - TAMAN.z) < TAMAN.jari - tepi
     || Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari - tepi
-    || (Math.abs(z - TAMAN.z) < 1.5 - tepi * 0.4 && x > 30 && x < 43);
+    || (Math.abs(z - TAMAN.z) < SETENGAH_JEMBATAN - tepi * 0.4 && x > 30 && x < 43);
 }
 
 // Ujung titian Dermaga, tempat orang memancing. Letaknya di atas air, jadi bukan bagian dari diDarat.
@@ -232,6 +279,53 @@ export const AKSESORI = [
   { id: 'ransel', nama: 'Ransel' },
   { id: 'sarung', nama: 'Sarung' },
   { id: 'syal', nama: 'Syal' },
+  ...PASAR.filter((b) => b.slot === 'aksesori').map(({ id, nama }) => ({ id, nama, beli: true })),
+];
+
+// Hiasan di kepala dan dada. Tokoh tetap tanpa wajah.
+export const HIAS = [
+  { id: 'tanpa', nama: 'Tanpa' },
+  { id: 'kacamata', nama: 'Kacamata' },
+  { id: 'janggut', nama: 'Janggut' },
+  ...PASAR.filter((b) => b.slot === 'hias').map(({ id, nama }) => ({ id, nama, beli: true })),
+];
+
+export const CORAK = [
+  { id: 'polos', nama: 'Polos' },
+  { id: 'garis', nama: 'Garis' },
+  { id: 'batik', nama: 'Batik' },
+  { id: 'rompi', nama: 'Rompi' },
+  { id: 'jaket', nama: 'Jaket' },
+  { id: 'koko', nama: 'Bordir' },
+];
+
+// "ukuran": lebar, tinggi.
+export const POSTUR = [
+  { id: 'sedang', nama: 'Sedang', ukuran: [1.12, 1.12] },
+  { id: 'tinggi', nama: 'Tinggi', ukuran: [1.1, 1.26] },
+  { id: 'mungil', nama: 'Mungil', ukuran: [1, 0.98] },
+  { id: 'gempal', nama: 'Gempal', ukuran: [1.28, 1.1] },
+];
+
+export const WARNA_BAWAHAN = [
+  { nama: 'Hitam', kode: '#2c3a42' },
+  { nama: 'Cokelat', kode: '#6b4a30' },
+  { nama: 'Krem', kode: '#cdb98f' },
+  { nama: 'Biru jin', kode: '#3f5f86' },
+  { nama: 'Abu-abu', kode: '#7b858b' },
+  { nama: 'Hijau tua', kode: '#35573f' },
+];
+
+// Warna pertama berarti mengikuti bawaan model atau warna baju.
+export const WARNA_TUTUP = [
+  { nama: 'Bawaan', kode: null },
+  { nama: 'Putih', kode: '#fbf6ea' },
+  { nama: 'Hitam', kode: '#262c31' },
+  { nama: 'Cokelat', kode: '#7a5233' },
+  { nama: 'Merah marun', kode: '#8a3140' },
+  { nama: 'Hijau', kode: '#3f7d5a' },
+  { nama: 'Biru tua', kode: '#2f4f7d' },
+  { nama: 'Krem', kode: '#dcc69a' },
 ];
 
 export const WARNA_BAJU = [
@@ -255,17 +349,23 @@ export const WARNA_ATAP = [
   { nama: 'Ungu', kode: '#7f629f' },
 ];
 
-export const RUPA_AWAL = { jenis: 'peci', baju: 0, atap: 0, kulit: 0, aksesori: 'tanpa' };
+export const RUPA_AWAL = { jenis: 'peci', baju: 0, atap: 0, kulit: 0, aksesori: 'tanpa', hias: 'tanpa', corak: 'polos', postur: 'sedang', bawahan: 0, tutup: 0 };
 
 // Rupa yang tidak lengkap atau tidak dikenal diganti bawaannya, supaya data lama tetap bisa dipakai.
 export function rapikanRupa(r) {
   const nomor = (n, daftar) => (Number.isInteger(n) && daftar[n] ? n : 0);
+  const pilihan = (kunci, daftar) => (daftar.some((d) => d.id === r?.[kunci]) ? r[kunci] : RUPA_AWAL[kunci]);
   return {
-    jenis: JENIS_TOKOH.some((j) => j.id === r?.jenis) ? r.jenis : RUPA_AWAL.jenis,
+    jenis: pilihan('jenis', JENIS_TOKOH),
     baju: nomor(r?.baju, WARNA_BAJU),
     atap: nomor(r?.atap, WARNA_ATAP),
     kulit: nomor(r?.kulit, WARNA_KULIT),
-    aksesori: AKSESORI.some((a) => a.id === r?.aksesori) ? r.aksesori : RUPA_AWAL.aksesori,
+    aksesori: pilihan('aksesori', AKSESORI),
+    hias: pilihan('hias', HIAS),
+    corak: pilihan('corak', CORAK),
+    postur: pilihan('postur', POSTUR),
+    bawahan: nomor(r?.bawahan, WARNA_BAWAHAN),
+    tutup: nomor(r?.tutup, WARNA_TUTUP),
   };
 }
 // Halaman versi lama hanya mengenal dua jenis tokoh dan lima warna baju.

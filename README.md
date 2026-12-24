@@ -80,7 +80,13 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Tenaga 10 sehari. Menekan tepat di bagian hijau menambah 1 hasil.
 - Tingkat keahlian: Pemula, Terampil (30), Mahir (100), Ahli (220), Empu (400). Naik dari bekerja di tempat profesinya dan membuat barang. Tiap tingkat menambah hasil kerja sedikit. Hanya terlihat oleh pemiliknya.
 - Kurir desa: 5 pesanan sehari, upah 4 koin, ditambah 3 kalau sampai dalam 25 detik. Terlambat tidak dihukum. Tujuannya dipilih server.
-- Sepeda (60 koin di Pasar) membuat tokoh hampir dua kali lebih cepat.
+- Kendaraan dijual di Pasar, rak "Untuk tokoh": sepeda (60), skuter listrik (140), kuda cokelat (240), kuda putih (320). Makin mahal makin cepat, kecuali kuda putih yang secepat kuda cokelat. Lajunya di `js/kendaraan.js`, harganya di `js/pilihan.js`.
+- Penampilan tokoh: model, kulit, postur, warna dan motif baju, warna penutup kepala, bawahan, bawaan, dan hiasan. Sebagian aksesori dibeli di Pasar, dan server memeriksa bahwa pemakainya memang sudah membelinya.
+- Hutan Rimba (lewat jembatan di barat desa): Lapangan Panahan, Lintasan Kuda, lomba renang di telaga, Kebun Buah, dan pencarian bunga langka. Tamu boleh ikut bermain, tetapi hadiahnya untuk warga.
+  - Tiap permainan memberi 5 koin sekali sehari kalau sasarannya tercapai. Sasarannya di `ARENA` dalam `js/usaha.js`. Rekor hanya terlihat oleh pemainnya sendiri, tidak ada peringkat.
+  - Lima bunga langka berpindah tempat tiap hari. Menemukan semuanya memberi 10 koin.
+  - Kebun Buah memberi 2 tenaga sekali sehari.
+  - Telaga dan laut di sekeliling hutan bisa direnangi. Kendaraan ditinggal di tepi selama berenang. Laut di sekitar pulau lain tetap tertutup.
 - Isi rumah: 14 perabot, sebagian dibeli dengan koin, sebagian dibuat dari papan, besi, dan mutiara. Paling banyak 40. Ruangannya membesar mengikuti tahap rumah. Tetangga boleh bertamu dan melihat isinya.
 - Hasil kerja diolah di Bengkel. Tiap profesi membuat barang yang berbeda, jadi warga saling membutuhkan.
 - Tas (pojok kanan atas) memuat semua barang, dari mana didapat, dan gunanya. Daftarnya disusun otomatis dari `js/usaha.js`.
@@ -155,7 +161,7 @@ Batas sekali kirim ada di `js/usaha.js`. Koin yang terlalu banyak membuat Pasar 
 - Warga yang sedang online terlihat berjalan dengan nama rumah di atas kepalanya. Ketuk orangnya, atau tekan "Temui" di menu Kegiatan.
 - Tamu bisa melihat, tetapi tidak terlihat dan tidak bisa menyapa. Warga juga bisa memilih "Tidak terlihat" di popup rumahnya.
 - Saat mengetuk orangnya, sapaannya berupa pilihan (`SAPAAN_BERTEMU` di `js/pilihan.js`). Untuk mengetik bebas, pakai Obrolan desa.
-- Gerak tokoh (melambai, duduk, tepuk tangan, lompat) dan sepeda terlihat oleh warga lain. Daftarnya di `js/usaha.js`.
+- Gerak tokoh (melambai, duduk, tepuk tangan, lompat) dan kendaraannya terlihat oleh warga lain. Daftarnya di `js/usaha.js`.
 - Semua warga bisa bertemu, juga yang rumahnya beda blok, asalkan tokohnya berdekatan.
 - Posisi hanya ada di memori server dan hilang sekitar 9 detik setelah warga pergi. Paling banyak 15 warga terdekat yang digambar.
 
@@ -186,7 +192,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 - Kotak Saran di Balai Warga hanya dibaca admin: klik dua kali `server/kelola-warga.cmd`, lalu ketik `saran`. Yang disimpan hanya tanggal, "warga" atau "tamu", dan isinya, selama 180 hari. Ringkasan jumlah warga tampil di jendela yang sama.
 - Kode pemulihan dibuat warga sendiri di popup rumahnya. Server menyimpan sidik kodenya dan salinan bahan, kebun, serta tahap rumah. Jawaban sapaan, lentera, dan daftar tontonan tidak ikut dikirim. Admin tidak bisa melihat kodenya.
 - Untuk proyek bersama, server menyimpan jumlah balok dan rumah mana yang sudah memasang (7 hari). Penyumbangnya tidak pernah ditampilkan. Server tidak bisa memeriksa jawaban soalnya, hanya membatasi satu balok sehari.
-- Koin, gudang, profesi, lapak, dan lomba dihitung server (`server/usaha.mjs`). Koin dari kegiatan dilaporkan HP dan dibatasi 45 sehari, supaya angka yang diubah sendiri tidak merusak pasar. Jawaban soal tetap tidak bisa diperiksa server.
+- Koin, gudang, profesi, lapak, dan lomba dihitung server (`server/usaha.mjs`). Koin dari kegiatan dilaporkan HP dan dibatasi 70 sehari, supaya angka yang diubah sendiri tidak merusak pasar. Jawaban soal tetap tidak bisa diperiksa server.
 - Yang disimpan: nama rumah yang diketik, bentuk rumah, barang Pasar yang dipakai, warna atap, tanggal terakhir dibuka, dan salam (7 hari). Rumah yang tidak dibuka 90 hari dihapus.
 - Server hanya bisa dibuka dari laptop ini sampai disambungkan ke internet lewat terowongan HTTPS.
 - Kalau web ada di alamat lain (misalnya GitHub Pages): isi `alamatServer` di `data/konfigurasi.json` dengan alamat HTTPS terowongan, lalu jalankan server dengan variabel `ASAL_DIIZINKAN=https://NAMA-AKUN.github.io`.
@@ -213,6 +219,10 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/desa.js` | Bangunan, tanaman, lentera |
 | `js/blok.js` | Blok perumahan ke-2 dan seterusnya, taman, dan jembatannya |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
+| `js/kendaraan.js` | Bentuk dan laju sepeda, skuter, dan kuda |
+| `js/rimba.js` | Hutan Rimba: air terjun, telaga, lintasan, lapangan panah, kebun buah |
+| `js/arena.js` | Jalannya permainan panahan, pacuan, dan renang |
+| `js/ui-arena.js` | Menu Hutan Rimba dan hasil permainan |
 | `js/pilihan.js` | Harga rumah, nama warga, letak kambing, pilihan tokoh dan warna |
 | `js/usaha.js` | Aturan profesi, barang, harga, dan lomba blok |
 | `js/ruang.js` | Bagian dalam rumah dan bentuk perabotnya |

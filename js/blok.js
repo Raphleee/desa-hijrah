@@ -2,7 +2,7 @@
 // Semuanya benda kembar, dan hanya blok di sekitar tokoh yang digambar, jadi seribu rumah pun tetap ringan.
 
 import * as THREE from 'three';
-import { JUMLAH_PETAK, KAMPUNG, SEL_BLOK, letakBlok, nomorDiSel } from './pilihan.js';
+import { JUMLAH_PETAK, KAMPUNG, SEL_BLOK, SETENGAH_JEMBATAN, letakBlok, nomorDiSel } from './pilihan.js';
 import { satukanWarna } from './rupa.js';
 
 const JAUH_GAMBAR = 2; // dalam hitungan blok ke tiap arah
@@ -109,12 +109,12 @@ export function buatBlok(alat) {
 
   // Jembatan antarblok, memanjang ke arah x. Ujung jalannya ikut tersambung.
   const titian = new Perakit();
-  for (let i = 0; i < 12; i++) titian.tambah(kotak(0.54, 0.16, 3), i % 2 ? WARNA.kayu : '#b97a4c', -3.3 + i * 0.6, -0.07, 0);
-  for (const sisi of [-1.45, 1.45]) {
+  for (let i = 0; i < 12; i++) titian.tambah(kotak(0.54, 0.16, SETENGAH_JEMBATAN * 2), i % 2 ? WARNA.kayu : '#b97a4c', -3.3 + i * 0.6, -0.07, 0);
+  for (const sisi of [-SETENGAH_JEMBATAN + 0.05, SETENGAH_JEMBATAN - 0.05]) {
     titian.tambah(kotak(7, 0.12, 0.14), WARNA.kayuTua, 0, 0.85, sisi);
     for (let i = 0; i < 5; i++) titian.tambah(kotak(0.18, 1, 0.18), WARNA.kayuTua, -3.3 + i * 1.65, 0, sisi);
   }
-  for (const x of [-6.2, 6.2]) titian.tambah(kotak(5.8, 0.03, 1.8), WARNA.jalan, x, 0.03, 0);
+  for (const x of [-6.2, 6.2]) titian.tambah(kotak(5.8, 0.03, 2.6), WARNA.jalan, x, 0.03, 0);
   const jembatan = kembar(titian.bentuk(), bahanWarna, MAKS_BLOK_TAMPIL * 2);
 
   // Rumah di blok yang jauh cukup bentuk sederhana.

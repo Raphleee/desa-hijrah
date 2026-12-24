@@ -3,12 +3,13 @@
 import { buatPertemuan } from './bertemu.js';
 import { nomorHari, tanggalLokal } from './progres.js';
 import { GERAK, bacaTata, tulisTata } from './usaha.js';
+import { PANEL_ARENA, buatUiArena } from './ui-arena.js';
 import { KOTAK_ADMIN, buatUiAdmin, tulisHadiah } from './ui-admin.js';
 import { KOTAK_OBROLAN, buatUiObrolan } from './ui-obrolan.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
 import {
-  AKSESORI, CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
-  TAMBAHAN, TINGKAT_DESA, WARGA, WARNA_ATAP, WARNA_BAJU, WARNA_KULIT, kemajuanProyek, namaBlok, nomorRumah, tingkatDesa, tugasUntuk,
+  AKSESORI, CERITA_MULAI, CORAK, HIAS, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KENDARAAN, KOIN_KEGIATAN, KOIN_SAPA, PASAR, POSTUR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
+  TAMBAHAN, TINGKAT_DESA, WARGA, WARNA_ATAP, WARNA_BAJU, WARNA_BAWAHAN, WARNA_KULIT, WARNA_TUTUP, kemajuanProyek, letakBunga, namaBlok, nomorRumah, tingkatDesa, tugasUntuk,
 } from './pilihan.js';
 
 const PENANDA_ISI = '[ISI'; // awal teks yang belum diisi
@@ -207,7 +208,9 @@ const HADIAH = `Kamu mendapat 1 bahan dan ${KOIN_KEGIATAN} koin.`;
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
 const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
 const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK, ...KOTAK_ADMIN, ...KOTAK_OBROLAN];
-const KUNCI_SEPEDA = 'desa-hijrah-sepeda-v1';
+const KUNCI_SEPEDA = 'desa-hijrah-sepeda-v1'; // "0" berjalan kaki, "1" atau nama kendaraan berarti dipakai
+const RAK_GAYA = ['kendaraan', 'aksesori']; // jenis barang untuk tokoh, bukan untuk rumah
+const TAB_TOKOH = [['badan', 'Badan'], ['pakaian', 'Pakaian'], ['aksesori', 'Aksesori']];
 const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
 export function buatUI({ data, progres, dunia, tetangga }) {
@@ -241,7 +244,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   let perabotDipilih = null;
   const bisaDukung = Boolean(konfigurasi.linkChannel || konfigurasi.linkSaweria);
   let sudahMasuk = progres.sudahPilihRupa; // pilihan tokoh pertama kali sudah lewat
-  let mauSepeda = true; // sepeda yang dimiliki langsung dipakai
+  let mauNaik = true; // kendaraan yang dimiliki langsung dipakai
+  let pilihanNaik = null; // kendaraan yang terakhir dipakai
+  let tabTokoh = 'badan';
   let pratinjau = null; // jumlah warga yang sedang dicoba admin, hanya tampil di layarnya
   let pendudukTerakhir = 0; // diingat supaya kotanya tidak hilang saat server istirahat
   function penduduk() {
@@ -249,7 +254,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     return pendudukTerakhir;
   }
   try {
-    mauSepeda = localStorage.getItem(KUNCI_SEPEDA) !== '0';
+    const [awal, id] = (localStorage.getItem(KUNCI_SEPEDA) ?? '1').split(':');
+    mauNaik = awal !== '0';
+    pilihanNaik = id ?? null;
   } catch { /* penyimpanan diblokir */ }
   let rak = 'baru'; // rak video yang sedang dipilih
   let tetanggaDipilih = 0; // nomor kavling yang sedang dikunjungi
@@ -294,25 +301,34 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   const warga = () => tetangga.warga;
   const alamatRumah = (kampung, petak) => `Blok ${namaBlok(kampung)} No. ${petak + 1}`;
 
-  const punyaSepeda = () => Boolean(warga()) && progres.punya.includes('sepeda');
-  const bersepeda = () => punyaSepeda() && mauSepeda;
-  function naikSepeda(nilai) {
-    mauSepeda = nilai;
+  const garasi = () => (warga() ? KENDARAAN.filter((id) => progres.punya.includes(id)) : []);
+  // Kendaraan yang akan dipakai kalau tombolnya ditekan, dan yang sedang dipakai sekarang.
+  const kendaraanku = () => (garasi().includes(pilihanNaik) ? pilihanNaik : garasi()[0] ?? null);
+  const sedangNaik = () => (mauNaik ? kendaraanku() : null);
+  const sebutan = (id) => PASAR.find((b) => b.id === id).nama.toLowerCase();
+  const tulisNaik = () => `${sedangNaik() ? 'Turun dari' : 'Naik'} ${sebutan(kendaraanku())}`;
+  // id: kendaraan yang dipakai, atau null untuk berjalan kaki.
+  function naiki(id) {
+    mauNaik = id !== null;
+    pilihanNaik = id ?? kendaraanku();
     try {
-      localStorage.setItem(KUNCI_SEPEDA, nilai ? '1' : '0');
+      localStorage.setItem(KUNCI_SEPEDA, `${mauNaik ? 1 : 0}${pilihanNaik ? `:${pilihanNaik}` : ''}`);
     } catch { /* berlaku sampai halaman ditutup */ }
-    dunia?.aturSepeda(bersepeda());
+    dunia?.aturKendaraan(sedangNaik());
     tulisSepeda();
   }
   const tombolSepeda = document.getElementById('tombol-sepeda');
   function tulisSepeda() {
-    tombolSepeda.hidden = !punyaSepeda();
-    tombolSepeda.setAttribute('aria-pressed', String(bersepeda()));
-    tombolSepeda.setAttribute('aria-label', bersepeda() ? 'Turun dari sepeda' : 'Naik sepeda');
+    const id = kendaraanku();
+    tombolSepeda.hidden = !id;
+    if (!id) return;
+    tombolSepeda.classList.toggle('kuda', id.startsWith('kuda'));
+    tombolSepeda.setAttribute('aria-pressed', String(sedangNaik() !== null));
+    tombolSepeda.setAttribute('aria-label', tulisNaik());
   }
   function gantiSepeda(idFokus) {
-    naikSepeda(!bersepeda());
-    kabari(bersepeda() ? 'Kamu naik sepeda.' : 'Kamu turun dari sepeda.');
+    naiki(sedangNaik() ? null : kendaraanku());
+    kabari(`Kamu ${sedangNaik() ? 'naik' : 'turun dari'} ${sebutan(kendaraanku())}.`);
     if (idFokus) gambar(idFokus);
   }
 
@@ -320,7 +336,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   function sinkronWarga() {
     usaha.tulisStatus();
     tulisSepeda();
-    dunia?.aturSepeda(bersepeda());
+    dunia?.aturKendaraan(sedangNaik());
+    dunia?.aturBunga(warga() ? letakBunga(nomorHari()).map((b, nomor) => ({ ...b, nomor })).filter((b) => !progres.bunga.includes(b.nomor)) : []);
     dunia?.aturProyek(tetangga.proyek);
     dunia?.aturTugas(warga() ? tugas() : null);
     dunia?.aturKampung(pratinjau ? rumahContoh(pratinjau) : semuaRumah(), {
@@ -364,7 +381,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       idMisi: () => progres.soal?.id ?? soalUntukHariIni()?.id,
       segarkan() {
         sinkronWarga();
-        if (!sedangMengetik() && (modeDaftar || PANEL_USAHA.includes(panelAktif))) gambar();
+        if (!sedangMengetik() && (modeDaftar || PANEL_USAHA.includes(panelAktif) || PANEL_ARENA.includes(panelAktif))) gambar();
       },
       tutup: () => popup.close(),
       mulaiKerja(id) {
@@ -381,6 +398,23 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       },
       naikPerahu() {
         setelahTutup = () => { dunia.naikPerahu(); };
+        popup.close();
+      },
+    },
+  });
+
+  const arena = buatUiArena({
+    el, progres, dunia, usaha,
+    ui: {
+      warga: () => warga(),
+      modeDaftar: () => modeDaftar,
+      kabari,
+      sinkron,
+      datangi: (id) => datangi(id),
+      buka: (id) => buka(id),
+      ajakanDaftar: (teks) => ajakanDaftar(teks),
+      setelahTutup(lanjut) {
+        setelahTutup = lanjut;
         popup.close();
       },
     },
@@ -412,7 +446,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       hadiahBaru = baru;
       sinkronDunia();
       usaha.ambilUlang();
-      if (modeDaftar || popup.open || ruang || usaha.sedangBekerja) kabari(baru.map((h) => `${h.koin < 0 || h.jumlah < 0 ? 'Admin desa menarik' : 'Hadiah dari admin desa:'} ${tulisHadiah(h)}.${h.pesan ? ` “${h.pesan}”` : ''}`).join(' '));
+      if (modeDaftar || popup.open || ruang || usaha.sedangBekerja || arena.sedangMain) kabari(baru.map((h) => `${h.koin < 0 || h.jumlah < 0 ? 'Admin desa menarik' : 'Hadiah dari admin desa:'} ${tulisHadiah(h)}.${h.pesan ? ` “${h.pesan}”` : ''}`).join(' '));
       else buka('hadiah');
     }
     await tetangga.terimaHadiah(Math.max(...daftar.map((h) => h.id))).catch(() => {}); // kalau gagal, dikabarkan lagi nanti
@@ -765,7 +799,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           for (const b of PASAR) if (!progres.punya.includes(b.id)) progres.terimaBarang((await tetangga.usaha('rumah', { id: b.id })).usaha.punya);
         }, () => { ubahRumah({ tambahan: TAMBAHAN.map((t) => t.id), ragam: semuaHiasan() }); return 'Semua dekor terpasang di halamanmu.'; }) }, 'Pasang semua dekor'),
         el('button', { type: 'button', kelas: 'pilih', id: 'lepas-dekor', klik: () => ubahRumah({ tambahan: [], ragam: [] }, 'Halamanmu sekarang kosong.') }, 'Lepas semua')),
-      el('p', { kelas: 'keterangan' }, 'Perabot dan barang Pasar gratis untukmu. Cat, bentuk atap, dan sepeda bisa dipilih di Pasar.'),
+      el('p', { kelas: 'keterangan' }, 'Perabot dan barang Pasar gratis untukmu. Cat, bentuk atap, kendaraan, dan aksesori bisa dipilih di Pasar.'),
       dunia && [
         el('h4', {}, 'Coba lihat desa saat ramai'),
         el('div', { kelas: 'dua', role: 'group', 'aria-label': 'Jumlah warga yang dicoba' }, [null, ...TINGKAT_DESA.slice(1).map((t) => t.mulai)].map((n) => pilih(`coba-${n ?? 'asli'}`, n ? `${n} warga` : `Sebenarnya (${penduduk()})`, pratinjau === n, () => {
@@ -796,10 +830,16 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     const dipakai = progres.ragam.includes(b.id);
     if (b.buatan && !punya) return null;
     if (b.jenis === 'kendaraan' && punya) {
-      const naik = bersepeda();
+      const naik = sedangNaik() === b.id;
       return barisKegiatan(b.nama, naik ? 'Sedang dipakai' : 'Sudah punya', false, el('button', {
-        type: 'button', kelas: naik ? 'pilih' : 'utama', id: `barang-${b.id}`, klik: () => { naikSepeda(!naik); gambar(`barang-${b.id}`); },
+        type: 'button', kelas: naik ? 'pilih' : 'utama', id: `barang-${b.id}`, klik: () => { naiki(naik ? null : b.id); gambar(`barang-${b.id}`); },
       }, naik ? 'Simpan' : 'Pakai'));
+    }
+    if (b.jenis === 'aksesori' && punya) {
+      const pakai = progres.rupa[b.slot] === b.id;
+      return barisKegiatan(b.nama, pakai ? 'Sedang dipakai' : 'Sudah punya', false, el('button', {
+        type: 'button', kelas: pakai ? 'pilih' : 'utama', id: `barang-${b.id}`, klik: () => ubahRupa({ [b.slot]: pakai ? 'tanpa' : b.id }, `barang-${b.id}`),
+      }, pakai ? 'Lepas' : 'Pakai'));
     }
     const harga = jadiAdmin() ? 0 : b.harga;
     const kurang = harga - usaha.koin();
@@ -815,7 +855,12 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     } else if (!terkunci) {
       tombol = el('button', {
         type: 'button', kelas: 'utama', id: `barang-${b.id}`, disabled: kurang > 0, 'aria-label': `Beli ${b.nama}, ${harga} koin`,
-        klik: () => usaha.beliBarang(b, b.jenis === 'kendaraan' ? 'Sepeda baru! Sekarang kamu berkeliling hampir dua kali lebih cepat.' : `${b.nama} terpasang di rumahmu.`),
+        klik: () => usaha.beliBarang(b, {
+          kendaraan: `${b.nama} siap dipakai. Tekan tombol di kanan layar untuk naik atau turun.`, aksesori: `${b.nama} langsung dipakai tokohmu.`,
+        }[b.jenis] ?? `${b.nama} terpasang di rumahmu.`, () => {
+          if (b.jenis === 'kendaraan') naiki(b.id);
+          if (b.jenis === 'aksesori') ubahRupa({ [b.slot]: b.id });
+        }),
       }, kurang > 0 ? `Kurang ${kurang}` : 'Beli');
     }
     return el('li', { kelas: 'kegiatan' },
@@ -1071,7 +1116,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       el('div', { kelas: 'warna', role: 'group', 'aria-label': judul }, daftarWarna.map((w, i) => el('button', {
         type: 'button',
         id: `${kunci}-${i}`,
-        style: `background-color: ${w.kode}`,
+        style: w.kode ? `background-color: ${w.kode}` : 'background: linear-gradient(135deg, #fff 44%, #c1553c 44% 56%, #fff 56%)',
         'aria-label': w.nama,
         'aria-pressed': String(progres.rupa[kunci] === i),
         klik: () => ubahRupa({ [kunci]: i }, `${kunci}-${i}`),
@@ -1087,12 +1132,29 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       'aria-pressed': String(progres.rupa[kunci] === j.id),
       klik: () => ubahRupa({ [kunci]: j.id }, `${kunci}-${j.id}`),
     }, j.nama))));
+  const punyaGaya = (daftar) => daftar.filter((d) => !d.beli || progres.punya.includes(d.id));
   const pilihTokoh = () => [
-    pilihRupa('Tokohmu', 'jenis', JENIS_TOKOH),
-    pilihWarna('Warna baju', 'baju', WARNA_BAJU),
-    pilihWarna('Warna kulit', 'kulit', WARNA_KULIT),
-    pilihRupa('Yang dibawa', 'aksesori', AKSESORI),
+    el('div', { kelas: 'pilihan tiga', role: 'group', 'aria-label': 'Bagian penampilan' }, TAB_TOKOH.map(([id, nama]) => el('button', {
+      type: 'button', kelas: 'pilih', id: `tab-${id}`, 'aria-pressed': String(tabTokoh === id), klik: () => { tabTokoh = id; gambar(`tab-${id}`); },
+    }, nama))),
+    ...{
+      badan: () => [pilihRupa('Tokohmu', 'jenis', JENIS_TOKOH), pilihWarna('Warna kulit', 'kulit', WARNA_KULIT), pilihRupa('Postur', 'postur', POSTUR)],
+      pakaian: () => [
+        pilihWarna('Warna baju', 'baju', WARNA_BAJU), pilihRupa('Motif baju', 'corak', CORAK),
+        pilihWarna('Warna penutup kepala atau rambut', 'tutup', WARNA_TUTUP), pilihWarna('Warna bawahan', 'bawahan', WARNA_BAWAHAN),
+      ],
+      aksesori: () => [
+        pilihRupa('Yang dibawa', 'aksesori', punyaGaya(AKSESORI)), pilihRupa('Hiasan', 'hias', punyaGaya(HIAS)),
+        warga()
+          ? el('button', { type: 'button', kelas: 'pilih lebar', id: 'cari-aksesori', klik: () => keRakGaya() }, 'Beli aksesori lain di Pasar')
+          : el('p', { kelas: 'keterangan' }, 'Aksesori lain dijual di Pasar untuk warga.'),
+      ],
+    }[tabTokoh](),
   ];
+  function keRakGaya() {
+    usaha.bukaRak('gaya');
+    datangi('pasar');
+  }
 
   /* ---------- Bagian kecil yang dipakai panel ---------- */
 
@@ -1324,11 +1386,13 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           }, g.nama))),
           el('p', { kelas: 'keterangan' }, 'Warga lain di dekatmu ikut melihatnya. Berjalan akan menghentikannya.')),
         warga() && el('section', {},
-          el('h3', {}, 'Sepeda'),
-          punyaSepeda()
-            ? el('button', { type: 'button', kelas: 'pilih', id: 'pakai-sepeda', 'aria-pressed': String(bersepeda()), klik: () => gantiSepeda('pakai-sepeda') }, bersepeda() ? 'Turun dari sepeda' : 'Naik sepeda')
-            : el('div', {}, el('p', {}, `Berkeliling hampir dua kali lebih cepat. Harganya ${PASAR.find((b) => b.id === 'sepeda').harga} koin.`),
-              el('button', { type: 'button', kelas: 'pilih', id: 'cari-sepeda', klik: () => datangi('pasar') }, 'Beli di Pasar'))),
+          el('h3', {}, 'Kendaraan'),
+          kendaraanku() && el('button', { type: 'button', kelas: 'pilih', id: 'pakai-sepeda', 'aria-pressed': String(sedangNaik() !== null), klik: () => gantiSepeda('pakai-sepeda') }, tulisNaik()),
+          garasi().length > 1 && el('div', { kelas: 'dua', id: 'garasi', role: 'group', 'aria-label': 'Pilih kendaraan' }, garasi().map((id) => el('button', {
+            type: 'button', kelas: 'pilih', id: `naik-${id}`, 'aria-pressed': String(sedangNaik() === id), klik: () => { naiki(id); gambar(`naik-${id}`); },
+          }, PASAR.find((b) => b.id === id).nama))),
+          !kendaraanku() && el('p', {}, `Sepeda, skuter, dan kuda dijual mulai ${PASAR.find((b) => b.id === 'sepeda').harga} koin.`),
+          garasi().length < KENDARAAN.length && el('button', { type: 'button', kelas: 'pilih', id: 'cari-sepeda', klik: () => keRakGaya() }, 'Beli di Pasar')),
       ],
     },
 
@@ -1345,6 +1409,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     },
 
     admin: admin.panel,
+    ...arena.panel,
 
     // Muncul sendiri sebelum berjalan pertama kali. Setelah itu dibuka dari Tokohku.
     tokoh: {
@@ -1549,10 +1614,10 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
     pasar: {
       judul: 'Pasar',
-      isi: () => usaha.isiPasar(() => {
+      isi: () => usaha.isiPasar((gaya) => {
         if (!warga()) return [ajakanDaftar('Warga bisa membeli cat, bentuk atap, dan hiasan untuk rumahnya dengan koin dari kegiatan harian.')];
         return [
-          JENIS_BARANG.map((j) => {
+          JENIS_BARANG.filter((j) => RAK_GAYA.includes(j.id) === gaya).map((j) => {
             const isi = PASAR.filter((b) => b.jenis === j.id);
             const asli = !isi.some((b) => progres.ragam.includes(b.id));
             return el('section', {},
@@ -1560,7 +1625,9 @@ export function buatUI({ data, progres, dunia, tetangga }) {
               j.asli && el('p', { kelas: 'keterangan' }, asli ? `Sekarang memakai ${j.asli.toLowerCase()}.` : `Tekan Simpan untuk kembali ke ${j.asli.toLowerCase()}.`),
               el('ul', {}, isi.map(barisBarang)));
           }),
-          !modeDaftar && el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Lihat rumahku'),
+          !modeDaftar && (gaya
+            ? el('button', { type: 'button', kelas: 'utama lebar', id: 'lihat-tokoh', klik: () => buka('tokoh') }, 'Lihat tokohku')
+            : el('button', { type: 'button', kelas: 'utama lebar', klik: keRumahku }, 'Lihat rumahku')),
         ].flat();
       }),
     },
@@ -1832,13 +1899,13 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     ['Rumah dan barang', ['desaku', 'rawat', 'tas', 'perabot', 'alat', 'atur']],
     ['Bekerja dan belanja', ['kerja', 'bengkel', 'pasar', 'lomba']],
     ['Belajar', ['cerita', 'masjid', 'gua', 'kebun']],
-    ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'admin', 'dukung']],
+    ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'rimba', 'admin', 'dukung']],
   ];
   const bolehTampil = (p) => p && !p.hanya3D && (!p.khususWarga || warga()) && (!p.khususAdmin || tetangga.aku?.admin);
 
   function menuTeks() {
     const dimenu = MENU_TEKS.flatMap(([, isi]) => isi);
-    const lain = Object.keys(panel).filter((id) => !dimenu.includes(id));
+    const lain = Object.keys(panel).filter((id) => !dimenu.includes(id) && !PANEL_ARENA.includes(id)); // isi Rimba dibuka dari menunya
     return el('section', { kelas: 'kartu', id: 'menu-teks', 'aria-labelledby': 'judul-menu' },
       el('h2', { id: 'judul-menu', tabindex: '-1' }, warga() ? warga().nama : 'Selamat datang'),
       el('p', { kelas: 'pengantar' }, warga()
@@ -1850,7 +1917,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           el('h3', {}, nama),
           el('div', { kelas: 'dua' }, ada.map((id) => el('button', { type: 'button', kelas: 'pilih', id: `menu-${id}`, klik: () => buka(id) }, judulPanel(panel[id])))));
       }),
-      punyaSepeda() && dunia && el('button', { type: 'button', kelas: 'pilih lebar', id: 'menu-sepeda', klik: () => gantiSepeda('menu-sepeda') }, bersepeda() ? 'Turun dari sepeda' : 'Naik sepeda'));
+      kendaraanku() && dunia && el('button', { type: 'button', kelas: 'pilih lebar', id: 'menu-sepeda', klik: () => gantiSepeda('menu-sepeda') }, tulisNaik()));
   }
 
   function keMenu() {
@@ -1889,6 +1956,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   function buka(id, langsung = false, tempat = tempatPanel(id)) {
     if (modeDaftar && !bolehTampil(panel[id])) return;
     usaha.hentikanKerja(true);
+    arena.berhenti(true);
+    arena.lupakanHasil(id);
     mintaReset = false;
     mintaPindah = false;
     gantiNama = false;
@@ -1919,6 +1988,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   function aturMode(keDaftar) {
     usaha.hentikanKerja(true);
+    arena.berhenti(true);
     modeDaftar = keDaftar;
     kartu = null;
     if (popup.open) popup.close();
@@ -1938,6 +2008,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   popup.addEventListener('close', () => {
     if (panelAktif === 'desaku') baruJadi = null;
+    arena.bersihkan();
     panelAktif = null;
     document.body.classList.remove('popup-terbuka');
     const lanjut = setelahTutup;
@@ -2012,5 +2083,5 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   mulaiHari(true);
   muatKampung();
 
-  return { sampai, majuTugas, pindahBlok, antarPesanan: usaha.antarPesanan };
+  return { sampai, majuTugas, pindahBlok, antarPesanan: usaha.antarPesanan, arena: arena.lapor, petikBunga: arena.petik };
 }

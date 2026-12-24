@@ -9,12 +9,12 @@ import {
   BARANG, BIAYA_GANTI_PROFESI, HADIAH_GUA, HADIAH_JUARA, HADIAH_TARGET, HARI_LAPAK, KOIN_SULIT, MAKS_HARGA, MAKS_JUMLAH, MAKS_LAPAK, MAKS_SETOR,
   POIN, PROFESI, RESEP, RUMAH_LOMBA, TEMPAT_KERJA, TENAGA_HARIAN, barang,
   KEBUTUHAN, NYAMAN_PER_TENAGA, TENAGA_KEBUTUHAN, bacaTata, nilaiNyaman, tenagaIstirahat,
-  BONUS_DAPUR, LAMA_KERJA, MAKANAN, MAKAN_SEHARI, RAKIT, RAKIT_SEHARI, asalBarang, gunaBarang, pekerja, tulisBahan,
+  BONUS_DAPUR, LAMA_KERJA, MAKANAN, TENAGA_BUAH, MAKAN_SEHARI, RAKIT, RAKIT_SEHARI, asalBarang, gunaBarang, pekerja, tulisBahan,
 } from './usaha.js';
 
 const KUNCI = 'desa-hijrah-usaha-v1';
 const KUNCI_LANGKAH = 'desa-hijrah-langkah-v1';
-const RAK_PASAR = [['rumah', 'Barang rumah'], ['lapak', 'Lapak warga'], ['pedagang', 'Pedagang desa']];
+const RAK_PASAR = [['rumah', 'Barang rumah'], ['gaya', 'Untuk tokoh'], ['lapak', 'Lapak warga'], ['pedagang', 'Pedagang desa']];
 export const KOTAK_LAPAK = ['jumlah-lapak', 'harga-lapak'];
 export const PANEL_USAHA = ['tas', 'rawat', 'kerja', 'perabot', 'bengkel', 'lomba', 'gua', 'pasar', 'papan', 'kegiatan', 'desaku', 'cerita', ...TEMPAT_KERJA.map((t) => t.id)];
 
@@ -708,10 +708,10 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   function isiPasar(barangRumah) {
     return [
       ui.warga() && el('p', { kelas: 'pengantar' }, 'Kamu punya ', el('strong', {}, `${koin()} koin`), '.'),
-      el('div', { kelas: 'pilihan tiga', role: 'group', 'aria-label': 'Bagian Pasar' }, RAK_PASAR.map(([id, nama]) => el('button', {
+      el('div', { kelas: 'pilihan dua', role: 'group', 'aria-label': 'Bagian Pasar' }, RAK_PASAR.map(([id, nama]) => el('button', {
         type: 'button', kelas: 'pilih', id: `pasar-${id}`, 'aria-pressed': String(rakPasar === id), klik: () => { rakPasar = id; ui.gambar(`pasar-${id}`); },
       }, nama))),
-      ...({ rumah: barangRumah, lapak: isiLapak, pedagang: isiPedagang }[rakPasar]()),
+      ...({ rumah: () => barangRumah(false), gaya: () => barangRumah(true), lapak: isiLapak, pedagang: isiPedagang }[rakPasar]()),
       el('p', { kelas: 'keterangan' }, 'Koin hanya didapat dari bermain. Tidak dijual dan tidak bisa ditukar dengan uang.'),
     ].flat();
   }
@@ -816,7 +816,10 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     sinkron,
     isiPasar,
     studiKasus,
-    beliBarang: (b, pesan) => aksi('rumah', { id: b.id }, () => pesan, () => { progres.terimaBarang([b.id]); progres.pakai(b.id); }),
+    beliBarang: (b, pesan, setelah) => aksi('rumah', { id: b.id }, () => pesan, () => { progres.terimaBarang([b.id]); progres.pakai(b.id); setelah?.(); }),
+    bukaRak(id) { rakPasar = id; },
+    petikBuah: () => aksi('petik', {}, () => `Segar! Tenagamu bertambah ${TENAGA_BUAH}.`),
+    get sudahBuah() { return u?.sudahBuah ?? false; },
     saatBuka(id) {
       gantiKe = null;
       baruDibeli = null;

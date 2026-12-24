@@ -3,23 +3,27 @@
 
 import * as THREE from 'three';
 import {
-  RUPA_AWAL, blokDi, diDarat, diJembatanTaman, diPerumahan, letakBlok, nomorDiSel,
+  POSTUR, RIMBA, RUPA_AWAL, airDi, blokDi, diDarat, diJembatanTaman, diPerumahan, diRimba, letakBlok, nomorDiSel,
 } from './pilihan.js';
+import { buatKendaraan } from './kendaraan.js';
 import { bentukBadan } from './rupa.js';
-import { GERAK, GERAK_KERJA, LAMA_KERJA } from './usaha.js';
+import { GERAK, GERAK_KERJA, GERAK_PANAH, LAMA_KERJA } from './usaha.js';
 
 /* ---------- Peta: kotak-kotak kecil, boleh dilewati atau tidak ---------- */
 
 const UKURAN = 0.5;
-const AWAL_Z = -34; // tepi belakang peta
+const AWAL_Z = -38; // tepi belakang peta
+const TEPI_KIRI = RIMBA.x - RIMBA.jari - 5;
+const BERAT_AIR = 3; // jalan kaki lebih disukai daripada berenang
 const BADAN = 0.35;
 const PINGGIR = 80; // kotak tambahan di sekeliling dua titik saat mencari jalan
 
 export function buatPeta(rintangan) {
-  let AWAL_X = -34; // tepi kiri peta
+  let AWAL_X = TEPI_KIRI;
   let SISI = 0; // jumlah kotak ke samping
   let BARIS = 0; // jumlah kotak ke depan
   let halang = new Uint8Array(0);
+  let basah = new Uint8Array(0); // 1 berarti air yang boleh direnangi
   let jumlahBlok = 1;
   let jembatanBuka = false;
   const tengahX = (i) => (i + 0.5) * UKURAN + AWAL_X;
@@ -31,7 +35,7 @@ export function buatPeta(rintangan) {
   // Menyusun ulang peta. Dipanggil lagi setiap kali ada blok baru.
   function susun(jumlah, daftar) {
     jumlahBlok = jumlah;
-    let kiri = -34;
+    let kiri = TEPI_KIRI;
     let kanan = 84; // ujung Pulau Jelajah
     let depan = 82; // ujung Blok 1
     for (let n = 2; n <= jumlah; n++) {
@@ -44,8 +48,14 @@ export function buatPeta(rintangan) {
     SISI = Math.ceil((kanan - kiri) / UKURAN);
     BARIS = Math.ceil((depan - AWAL_Z) / UKURAN);
     halang = new Uint8Array(SISI * BARIS);
+    basah = new Uint8Array(SISI * BARIS);
     for (let j = 0; j < BARIS; j++) {
-      for (let i = 0; i < SISI; i++) if (!diDarat(tengahX(i), tengahZ(j), 1, jumlah)) halang[j * SISI + i] = 1;
+      for (let i = 0; i < SISI; i++) {
+        const x = tengahX(i);
+        const z = tengahZ(j);
+        if (diRimba(x, z)) basah[j * SISI + i] = airDi(x, z) ? 1 : 0; // pantainya landai, jadi tidak ada tepi yang tertutup
+        else if (!diDarat(x, z, 1, jumlah)) halang[j * SISI + i] = 1;
+      }
     }
     // Tiap rintangan cukup menandai kotak di sekitarnya.
     for (const r of daftar) {
@@ -78,12 +88,17 @@ export function buatPeta(rintangan) {
     return i >= 0 && j >= 0 && i < SISI && j < BARIS && !halang[j * SISI + i];
   }
 
-  // Bisakah berjalan lurus dari a ke b tanpa menabrak?
+  const air = (x, z) => diRimba(x, z) && basah[selZ(z) * SISI + selX(x)] === 1;
+
+  // Bisakah berjalan lurus dari a ke b tanpa menabrak dan tanpa tiba-tiba menyeberangi air?
   function lurus(a, b) {
+    const bolehBasah = air(a.x, a.z) || air(b.x, b.z);
     const jarak = Math.hypot(b.x - a.x, b.z - a.z);
     const n = Math.ceil(jarak / 0.2);
     for (let k = 1; k <= n; k++) {
-      if (!bebas(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n)) return false;
+      const x = a.x + ((b.x - a.x) * k) / n;
+      const z = a.z + ((b.z - a.z) * k) / n;
+      if (!bebas(x, z) || (!bolehBasah && air(x, z))) return false;
     }
     return true;
   }
@@ -217,7 +232,8 @@ export function buatPeta(rintangan) {
           const m = nj * lebar + ni;
           // Tidak boleh menyerobot sudut rintangan.
           if (tutup(ni, nj) || tutup(ni, j) || tutup(i, nj)) continue;
-          const b = biaya[n] + (di && dj ? Math.SQRT2 : 1);
+          const berat = basah[(nj + atas) * SISI + ni + kiri] ? BERAT_AIR : 1;
+          const b = biaya[n] + (di && dj ? Math.SQRT2 : 1) * berat;
           if (b >= biaya[m]) continue;
           biaya[m] = b;
           asal[m] = n;
@@ -256,11 +272,10 @@ export function buatPeta(rintangan) {
 /* ---------- Tokoh ---------- */
 
 const KECEPATAN = 6.5;
-const LAJU_SEPEDA = 1.9; // kali lebih cepat daripada berjalan
+const LAJU_RENANG = 0.62; // dibanding berjalan
 const LANGKAH_MAKS = 0.45; // sekali geser tidak boleh melompati rintangan tipis
 const SERONG = [0, 0.4, 0.8, 1.2, 1.6, 2]; // sudut menghindar, dalam radian
 const PANDANG = 0.6; // jarak yang diperiksa di depan tokoh
-const TINGGI_SADEL = 0.34;
 
 const bahan = (warna) => new THREE.MeshLambertMaterial({ color: warna, flatShading: true });
 
@@ -269,48 +284,16 @@ let bersama = null;
 function bagianBersama() {
   bersama ??= {
     warnaTitik: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-    gelap: bahan('#2c3a42'),
     bayangan: new THREE.MeshBasicMaterial({ color: '#16281f', transparent: true, opacity: 0.3, depthWrite: false }),
-    kaki: new THREE.BoxGeometry(0.15, 0.44, 0.19).translate(0, -0.2, 0.01),
 
     lingkaran: new THREE.CircleGeometry(0.48, 16).rotateX(-Math.PI / 2),
   };
   return bersama;
 }
 
-// Sepeda sederhana, dibuat sekali lalu dipakai semua tokoh.
-let bagianSepeda = null;
-function buatSepeda() {
-  // Bentuk dengan warna yang sama disatukan, supaya satu sepeda cukup empat kali gambar.
-  const satukan = (...bentuk) => {
-    const titik = bentuk.flatMap((b) => [...b.toNonIndexed().attributes.position.array]);
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(titik, 3));
-    g.computeVertexNormals();
-    return g;
-  };
-  const batang = (panjang, y, z, miring) => new THREE.BoxGeometry(0.06, 0.06, panjang).rotateX(miring).translate(0, y, z);
-  bagianSepeda ??= {
-    rangka: bahan('#c1553c'),
-    gelap: bahan('#2c3a42'),
-    roda: satukan(new THREE.TorusGeometry(0.33, 0.045, 5, 14).rotateY(Math.PI / 2), new THREE.BoxGeometry(0.03, 0.6, 0.03), new THREE.BoxGeometry(0.03, 0.03, 0.6)),
-    batang: satukan(batang(0.9, 0.62, 0.05, 0.12), batang(0.62, 0.48, -0.28, 0.75), batang(0.62, 0.52, 0.42, -1.1)),
-    pegangan: satukan(new THREE.BoxGeometry(0.56, 0.05, 0.05).translate(0, 0.98, 0.36), new THREE.BoxGeometry(0.2, 0.07, 0.3).translate(0, 0.76, -0.2)),
-  };
-  const s = bagianSepeda;
-  const grup = new THREE.Group();
-  const roda = [-0.55, 0.6].map((z) => {
-    const r = new THREE.Mesh(s.roda, s.gelap);
-    r.position.set(0, 0.37, z);
-    return r;
-  });
-  grup.add(...roda, new THREE.Mesh(s.batang, s.rangka), new THREE.Mesh(s.pegangan, s.gelap));
-  grup.position.y = -TINGGI_SADEL;
-  return { grup, roda };
-}
-
 /* ---------- Alat dan gerak bekerja ---------- */
 
-const KERJA = new Set(Object.values(GERAK_KERJA));
+const KERJA = new Set([...Object.values(GERAK_KERJA), GERAK_PANAH]);
 const PANJANG_JORAN = 2;
 const LETAK_JORAN = { y: 0.92, z: 0.42 };
 const AIR = { y: -0.42, z: 3.1 }; // tempat pelampung, dihitung dari kaki pemancing
@@ -371,6 +354,16 @@ function buatAlat(id, grup, tangan) {
     const ekor = new THREE.Mesh(bagianAlat('ekor', () => new THREE.ConeGeometry(0.13, 0.2, 4)), warnaAlat('#4f97a8'));
     ekor.position.y = -0.34;
     alat.ikan.add(ekor);
+  } else if (id === GERAK_PANAH) {
+    const kiri = grup.userData.lenganKiri;
+    alat.busur = new THREE.Group();
+    alat.busur.position.set(0, -0.5, 0.06);
+    kiri.add(alat.busur);
+    semua.push(alat.busur);
+    const kayu = new THREE.Mesh(bagianAlat('busur', () => new THREE.TorusGeometry(0.62, 0.03, 5, 14, Math.PI * 0.84).rotateZ(-Math.PI * 0.42).rotateY(-Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0.5, 0)), warnaAlat('#8a5a35'));
+    alat.busur.add(kayu);
+    alat.anak = taruh(balokAlat(0.025, 0.025, 0.95), '#c9a26a', [0, 1.06, 0.6]);
+    alat.tarik = 0;
   } else {
     alat.mutiara = taruh(bagianAlat('mutiara', () => new THREE.IcosahedronGeometry(0.13, 1)), '#ffffff', [0, 1.12, 0.6]);
     alat.gelembung = [-0.25, 0.05, 0.3].map((x) => taruh(bagianAlat('gelembung', () => new THREE.IcosahedronGeometry(0.09, 1)), '#eafaff', [x, 0, x]));
@@ -457,6 +450,15 @@ function poseKerja(id, alat, t, waktu, kaki, lengan) {
     kaki[1].rotation.x = -0.12;
     return { y: 0.14, condong: dapat ? -0.12 : 0 };
   }
+  if (id === GERAK_PANAH) {
+    // Badan menyamping: lengan kiri memegang busur, lengan kanan menarik tali.
+    lengan[0].rotation.set(-1.52, 0, 0.12);
+    lengan[1].rotation.set(-1.45 + alat.tarik * 0.2, 0, -0.35 - alat.tarik * 0.35);
+    alat.anak.position.set(-0.2, 1.06, 0.74 - alat.tarik * 0.34);
+    kaki[0].rotation.x = -0.2;
+    kaki[1].rotation.x = 0.2;
+    return { y: 0, condong: 0 };
+  }
   // Menyelam: melompat, hilang di bawah air, lalu muncul membawa mutiara.
   const y = t === null ? -0.3 : t < 0.35 ? antara(-0.3, 0.45, t / 0.35) : t < 0.8 ? antara(0.45, -2.7, (t - 0.35) / 0.45) : t < 1.7 ? -2.7 : antara(-2.7, -0.3, (t - 1.7) / 0.35);
   const muncul = t !== null && t > 1.75;
@@ -473,7 +475,7 @@ function poseKerja(id, alat, t, waktu, kaki, lengan) {
 // Satu tokoh: tampilan dan ayunan langkahnya. Dipakai pengunjung dan warga lain.
 export function buatBadan() {
   const b = bagianBersama();
-  const { gelap, warnaTitik } = b;
+  const { warnaTitik } = b;
   const grup = new THREE.Group();
   const benda = (bentuk, warna, x = 0, y = 0, z = 0, induk = grup) => {
     const m = new THREE.Mesh(bentuk, warna);
@@ -483,9 +485,10 @@ export function buatBadan() {
   };
 
   // Kaki dan lengan berporos di pangkalnya supaya bisa berayun.
-  const kaki = [-0.12, 0.12].map((x) => benda(b.kaki, gelap, x, 0.44));
   const awal = bentukBadan(RUPA_AWAL);
+  const kaki = [-0.12, 0.12].map((x) => benda(awal.kaki, warnaTitik, x, 0.44));
   const lengan = [-0.31, 0.31].map((x) => benda(awal.lengan, warnaTitik, x, 1.02));
+  grup.userData.lenganKiri = lengan[0];
   const tubuh = benda(awal.badan, warnaTitik);
 
   const bayangan = benda(b.lingkaran, b.bayangan, 0, 0.17);
@@ -501,14 +504,17 @@ export function buatBadan() {
   function pasangAlat() {
     if (bekerja()) alat[gerak] ??= buatAlat(gerak, grup, lengan[1]);
     for (const [id, a] of Object.entries(alat)) for (const m of a.semua) m.visible = id === gerak;
-    if (sepeda) sepeda.grup.visible = punyaSepeda && !bekerja();
+    for (const k of garasi.values()) k.grup.visible = k === naik && !bekerja() && !basah;
   }
 
-  let punyaSepeda = false;
+  const garasi = new Map(); // kendaraan yang pernah dipakai tokoh ini
+  let naik = null; // kendaraan yang sedang dipakai
+  let basah = false; // sedang di air, kendaraannya ditinggal di tepi
+  let selam = 0; // seberapa dalam badannya, dihaluskan supaya tidak melompat di tepi air
+  let telungkup = 0;
   let hadap = 0;
   let langkah = 0;
   let ayun = 0;
-  let sepeda = null;
   let gerak = null; // lambaian dan lainnya, lihat GERAK di usaha.js
   let sisaGerak = 0;
 
@@ -524,19 +530,28 @@ export function buatBadan() {
       pasangAlat();
     },
     mulaiAksi() { aksi = 0; },
-    get bersepeda() { return punyaSepeda; },
-    aturSepeda(nilai) {
-      if (nilai && !sepeda) {
-        sepeda = buatSepeda();
-        grup.add(sepeda.grup);
+    aturTarik(nilai) { if (alat[GERAK_PANAH]) alat[GERAK_PANAH].tarik = nilai; },
+    get kendaraan() { return naik?.id ?? null; },
+    get laju() { return basah ? LAJU_RENANG : naik?.sifat.laju ?? 1; },
+    get berenang() { return basah; },
+    get naikan() { return basah ? -0.6 : naik && !bekerja() ? naik.sifat.sadel : 0; }, // untuk tinggi kamera
+    aturKendaraan(id) {
+      if ((naik?.id ?? null) === id) return;
+      if (id && !garasi.has(id)) {
+        const k = buatKendaraan(id);
+        garasi.set(id, k);
+        grup.add(k.grup);
       }
-      punyaSepeda = nilai;
+      naik = id ? garasi.get(id) : null;
       pasangAlat();
     },
     aturRupa(rupa) {
       const bentuk = bentukBadan(rupa);
       tubuh.geometry = bentuk.badan;
       for (const l of lengan) l.geometry = bentuk.lengan;
+      for (const k of kaki) k.geometry = bentuk.kaki;
+      const [lebar, tinggi] = (POSTUR.find((p) => p.id === rupa.postur) ?? POSTUR[0]).ukuran;
+      grup.scale.set(lebar, tinggi, lebar);
     },
 
     // Memutar badan dan mengayunkan langkah. Mengembalikan true selama masih terlihat bergerak.
@@ -551,6 +566,13 @@ export function buatBadan() {
       lengan[0].rotation.x = -s * 0.8;
       lengan[1].rotation.x = s * 0.8;
       for (const l of lengan) l.rotation.z = 0;
+      for (const k of kaki) k.rotation.z = 0;
+      const air = airDi(grup.position.x, grup.position.z);
+      const renang = Boolean(air?.renang) && !bekerja();
+      if (renang !== basah) {
+        basah = renang;
+        pasangAlat();
+      }
       grup.position.y = Math.abs(Math.cos(langkah)) * 0.06 * ayun;
       grup.rotation.x = 0;
 
@@ -567,13 +589,21 @@ export function buatBadan() {
         const pose = poseKerja(gerak, alat[gerak], aksi === null || aksi >= LAMA_KERJA ? null : aksi, waktu, kaki, lengan);
         grup.position.y = pose.y;
         grup.rotation.x = pose.condong;
-      } else if (sepeda?.grup.visible && gerak !== 'duduk') {
-        // Kaki mengayuh, tangan memegang setang.
-        grup.position.y = TINGGI_SADEL;
-        kaki[0].rotation.x = -0.5 + s * 0.7;
-        kaki[1].rotation.x = -0.5 - s * 0.7;
+      } else if (naik?.grup.visible && gerak !== 'duduk') {
+        const { sadel, berdiri } = naik.sifat;
+        const guncang = naik.gerakkan(dt, ayun, langkah);
+        grup.position.y = sadel + guncang;
+        naik.grup.position.y = -sadel / grup.scale.y;
         for (const l of lengan) l.rotation.x = -0.95;
-        for (const r of sepeda.roda) r.rotation.x += dt * 14 * ayun;
+        if (berdiri) {
+          kaki[0].rotation.x = 0.16;
+          kaki[1].rotation.x = -0.16;
+        } else if (naik.id === 'sepeda') { // kakinya mengayuh
+          kaki[0].rotation.x = -0.5 + s * 0.7;
+          kaki[1].rotation.x = -0.5 - s * 0.7;
+        } else { // kakinya mengapit kuda
+          for (const [i, k] of kaki.entries()) k.rotation.set(-0.45, 0, i ? 0.95 : -0.95);
+        }
       }
       const irama = Math.sin(langkah);
       if (gerak === 'lambai') {
@@ -593,10 +623,22 @@ export function buatBadan() {
         for (const k of kaki) k.rotation.x = -1.45;
         for (const l of lengan) l.rotation.x = -0.5;
       }
+      // Masuk ke air: turun mengikuti dasar yang landai, lalu berenang di permukaan.
+      const tujuanSelam = !air ? 0 : renang ? air.muka - (ayun > 0.4 ? 0.3 : 1.08) + Math.sin(langkah * 0.35) * 0.05 : air.dasar;
+      selam += (tujuanSelam - selam) * Math.min(1, dt * 7);
+      telungkup += ((renang && ayun > 0.4 ? 1.32 : 0) - telungkup) * Math.min(1, dt * 7);
+      if (air || Math.abs(selam) > 0.02) grup.position.y += selam;
+      if (renang) {
+        grup.rotation.x = telungkup;
+        if (ayun > 0.4) { // gaya bebas
+          for (const [i, l] of lengan.entries()) l.rotation.set(-langkah * 0.55 - i * Math.PI, 0, i ? 0.15 : -0.15);
+          for (const [i, k] of kaki.entries()) k.rotation.x = Math.sin(langkah * 1.6 + i * Math.PI) * 0.4;
+        } else for (const [i, l] of lengan.entries()) l.rotation.set(-0.4, 0, (i ? 1 : -1) * (1.15 + Math.sin(langkah * 0.4) * 0.3));
+      }
       bayangan.position.y = 0.17 - grup.position.y / grup.scale.y;
-      bayangan.visible = gerak !== 'selam' && gerak !== 'pancing';
+      bayangan.visible = gerak !== 'selam' && gerak !== 'pancing' && !air;
       const diam = !gerak || gerak === 'duduk';
-      return bergerak || !diam || ayun > 0.02 || Math.abs(selisih) > 0.02;
+      return bergerak || !diam || renang || Math.abs(tujuanSelam - selam) > 0.02 || ayun > 0.02 || Math.abs(selisih) > 0.02;
     },
   };
 }
@@ -610,6 +652,8 @@ export function buatTokoh(rintangan) {
   let saatTiba = null;
   let arahTombol = null;
   let sisi = 1;
+  let sedangJalan = false;
+  let rem = 1; // di luar lintasan lomba, lajunya dikurangi
 
   function berhenti() {
     jalur = [];
@@ -651,9 +695,13 @@ export function buatTokoh(rintangan) {
     aturRupa,
     aturGerak: badan.aturGerak,
     mulaiAksi: badan.mulaiAksi,
-    aturSepeda: badan.aturSepeda,
+    aturKendaraan: badan.aturKendaraan,
+    aturTarik: badan.aturTarik,
+    aturRem(nilai) { rem = nilai; },
+    get berjalan() { return sedangJalan; },
     get gerak() { return badan.gerak; },
-    get bersepeda() { return badan.bersepeda; },
+    get kendaraan() { return badan.kendaraan; },
+    get naikan() { return badan.naikan; },
 
     jarakKe: (t) => Math.hypot(grup.position.x - t.x, grup.position.z - t.z),
 
@@ -683,8 +731,9 @@ export function buatTokoh(rintangan) {
 
     // Dipanggil tiap bingkai. Mengembalikan true selama tokoh masih bergerak.
     majukan(dt) {
-      let sisa = KECEPATAN * (badan.bersepeda ? LAJU_SEPEDA : 1) * dt;
+      let sisa = KECEPATAN * badan.laju * rem * dt;
       const bergerak = jalur.length > 0 || arahTombol !== null;
+      sedangJalan = bergerak;
 
       if (arahTombol) {
         for (; sisa > 0; sisa -= LANGKAH_MAKS) {

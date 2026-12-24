@@ -149,6 +149,14 @@ export const ISI_PAKET = ['sekarung beras', 'sekotak ikan asin', 'seikat papan',
 
 /* ---------- Gerak tokoh ---------- */
 
+// Permainan di Hutan Rimba. "target": poin minimal, atau waktu terlama dalam detik.
+export const ARENA = {
+  panah: { jumlah: 5, target: 30 },
+  kuda: { putaran: 3, target: 26 },
+  renang: { jumlah: 8, target: 20 },
+};
+export const TENAGA_BUAH = 2; // sekali sehari dari Kebun Buah
+export const GERAK_PANAH = 'panah'; // sedang di Lapangan Panahan
 export const GERAK = [
   { id: 'lambai', nama: 'Lambaikan tangan', lama: 4 },
   { id: 'duduk', nama: 'Duduk', lama: Infinity }, // sampai berjalan lagi

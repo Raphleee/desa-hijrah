@@ -2,10 +2,12 @@
 // Aturan utamanya: yang sudah didapat atau dibangun tidak pernah berkurang sendiri.
 
 import { KOIN_SULIT } from './usaha.js';
-import { JENIS_TOKOH, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAHAP_WARGA, TAMBAHAN, rapikanRagam, rapikanRupa } from './pilihan.js';
+import { JENIS_TOKOH, JUMLAH_BUNGA, KOIN_ARENA, KOIN_BUNGA, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, TAHAP_RUMAH, TAHAP_WARGA, TAMBAHAN, rapikanRagam, rapikanRupa } from './pilihan.js';
 
 const KUNCI = 'desa-hijrah-progres-v1';
 const POLA_TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+
+const PERMAINAN = ['panah', 'kuda', 'renang'];
 
 const kosong = () => ({
   cahaya: 0, // lentera yang menyala, dari sapaan harian
@@ -18,6 +20,9 @@ const kosong = () => ({
   punya: [], // id barang yang sudah dibeli
   ragam: [], // id barang yang sedang dipakai rumah
   sapa: null, // tanggal terakhir mendapat koin dari menyapa
+  arena: {}, // { panah, kuda, renang }: tanggal terakhir mendapat koin
+  rekor: {}, // rekor sendiri di arena, tidak ditampilkan ke siapa pun
+  bunga: null, // { tanggal, ada: [nomor bunga langka yang sudah ditemukan] }
   soal: null, // { tanggal, id, pilihan, benar }
   sulit: null, // jawaban studi kasus, bentuknya sama dengan soal
   gua: null, // jawaban teka-teki gua, bentuknya sama dengan soal
@@ -59,6 +64,11 @@ export function rapikan(m) {
   if (Array.isArray(m.punya)) hasil.punya = PASAR.map((b) => b.id).filter((id) => m.punya.includes(id));
   hasil.ragam = rapikanRagam(m.ragam).filter((id) => hasil.punya.includes(id));
   hasil.sapa = tanggal(m.sapa);
+  for (const id of PERMAINAN) if (Number.isFinite(m.rekor?.[id]) && m.rekor[id] > 0 && m.rekor[id] < 10000) hasil.rekor[id] = m.rekor[id];
+  for (const id of PERMAINAN) if (tanggal(m.arena?.[id])) hasil.arena[id] = m.arena[id];
+  if (tanggal(m.bunga?.tanggal) && Array.isArray(m.bunga.ada)) {
+    hasil.bunga = { tanggal: m.bunga.tanggal, ada: [...new Set(m.bunga.ada)].filter((n) => Number.isInteger(n) && n >= 0 && n < JUMLAH_BUNGA) };
+  }
   for (const jenis of ['soal', 'sulit', 'gua']) {
     const s = m[jenis];
     if (tanggal(s?.tanggal)) hasil[jenis] = { tanggal: s.tanggal, id: idSah(s.id) ? s.id : null, pilihan: bilangan(s.pilihan), benar: s.benar === true };
@@ -260,6 +270,35 @@ export function buatProgres() {
       if (hariIni(data.sapa)) return false;
       data.sapa = tanggalLokal();
       data.koin += KOIN_SAPA;
+      simpan();
+      return true;
+    },
+
+    // Koin dari Lapangan Panahan, Lintasan Kuda, dan lomba renang, masing-masing sekali sehari.
+    hadiahArena(id) {
+      if (hariIni(data.arena[id])) return false;
+      data.arena[id] = tanggalLokal();
+      data.koin += KOIN_ARENA;
+      simpan();
+      return true;
+    },
+    get rekor() { return data.rekor; },
+    // Panahan: makin besar makin baik. Yang lain: makin cepat makin baik.
+    catatRekor(id, nilai) {
+      const lama = data.rekor[id];
+      if (nilai <= 0 || (lama !== undefined && (id === 'panah' ? nilai <= lama : nilai >= lama))) return false;
+      data.rekor[id] = nilai;
+      simpan();
+      return true;
+    },
+    arenaSudah: (id) => hariIni(data.arena[id]),
+
+    get bunga() { return hariIni(data.bunga?.tanggal) ? data.bunga.ada : []; },
+    petikBunga(nomor) {
+      const ada = hariIni(data.bunga?.tanggal) ? data.bunga.ada : [];
+      if (ada.includes(nomor)) return false;
+      data.bunga = { tanggal: tanggalLokal(), ada: [...ada, nomor] };
+      if (data.bunga.ada.length === JUMLAH_BUNGA) data.koin += KOIN_BUNGA;
       simpan();
       return true;
     },

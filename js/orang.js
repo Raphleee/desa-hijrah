@@ -45,7 +45,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik, arahKerja)
         const o = semua.get(d.id) ?? tambah(d);
         o.nama = d.nama;
         o.badan.aturRupa(d);
-        o.badan.aturSepeda(d.sepeda === true);
+        o.badan.aturKendaraan(d.naik ?? (d.sepeda ? 'sepeda' : null));
         // Geraknya dimulai setelah ia selesai berjalan ke tempatnya.
         const gerak = d.gerak ?? null;
         if (gerak !== o.gerak) {
@@ -69,7 +69,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik, arahKerja)
           [o.k.x, o.k.z] = kini;
           o.jalur = [];
         }
-        o.laju = Math.min(16, Math.max(1.5, jarak / jeda));
+        o.laju = Math.min(19, Math.max(1.5, jarak / jeda));
       }
     },
 

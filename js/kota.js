@@ -6,7 +6,7 @@ import { tingkatDesa } from './pilihan.js';
 import { satukanWarna } from './rupa.js';
 
 // Diisi berurutan. Letaknya di belakang dan di kiri desa supaya terlihat dari kamera biasa.
-const LAHAN = [{ x: 14, z: -98 }, { x: -58, z: -78 }, { x: -102, z: 6 }];
+const LAHAN = [{ x: 14, z: -98 }, { x: -58, z: -78 }, { x: -132, z: 8 }];
 const JARI_AWAL = 9;
 const JARI_AKHIR = 28;
 const JARAK = 4.3; // jarak antar kapling
