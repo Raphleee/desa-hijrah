@@ -1,19 +1,12 @@
 // waktu.js: jam desa. Satu hari di desa berlangsung 24 menit dan sama untuk semua orang.
+// Tidak ada tombol untuk mengubahnya, termasuk untuk admin.
 // Ini waktu permainan, bukan jam sungguhan, jadi tidak dihubungkan dengan waktu salat.
 
 import * as THREE from 'three';
 
 export const MENIT_SEHARI = 24;
-export const PILIHAN_WAKTU = [
-  { id: 'otomatis', nama: 'Berganti sendiri' },
-  { id: 'pagi', nama: 'Pagi', jam: 6.4 },
-  { id: 'siang', nama: 'Siang', jam: 11 },
-  { id: 'sore', nama: 'Sore', jam: 17.1 },
-  { id: 'malam', nama: 'Malam', jam: 21 },
-];
 
 export const jamDesa = (kini = Date.now()) => ((kini / 60000 / MENIT_SEHARI) * 24) % 24;
-export const bagianHari = (jam) => (jam < 5 || jam >= 18.5 ? 'malam' : jam < 9 ? 'pagi' : jam < 15.5 ? 'siang' : 'sore');
 
 // Warna langit, laut, dan cahaya. "malam" adalah kuatnya lampu, dari 0 sampai 1.
 const CORAK = {

@@ -80,7 +80,7 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Tenaga 10 sehari. Menekan tepat di bagian hijau menambah 1 hasil.
 - Tingkat keahlian: Pemula, Terampil (30), Mahir (100), Ahli (220), Empu (400). Naik dari bekerja di tempat profesinya dan membuat barang. Tiap tingkat menambah hasil kerja sedikit. Hanya terlihat oleh pemiliknya.
 - Kurir desa: 5 pesanan sehari, upah 4 koin, ditambah 3 kalau sampai dalam 25 detik. Terlambat tidak dihukum. Tujuannya dipilih server.
-- Desa berganti pagi, siang, sore, dan malam. Satu hari 24 menit (`MENIT_SEHARI` di `js/waktu.js`) dan sama untuk semua orang. Tombol waktu di kiri atas mengunci pilihan sendiri, hanya di layar itu. Ini waktu permainan, tidak dihubungkan dengan waktu salat.
+- Desa berganti pagi, siang, sore, dan malam. Satu hari 24 menit (`MENIT_SEHARI` di `js/waktu.js`) dan sama untuk semua orang. Tidak ada tombol untuk mengubahnya, termasuk untuk admin. Ini waktu permainan, tidak dihubungkan dengan waktu salat.
 - Kendaraan dijual di Pasar, rak "Untuk tokoh": sepeda (60), skuter listrik (140), kuda cokelat (240), kuda putih (320). Makin mahal makin cepat, kecuali kuda putih yang secepat kuda cokelat. Lajunya di `js/kendaraan.js`, harganya di `js/pilihan.js`.
 - Penampilan tokoh: model, kulit, postur, warna dan motif baju, warna penutup kepala, bawahan, bawaan, dan hiasan. Sebagian aksesori dibeli di Pasar, dan server memeriksa bahwa pemakainya memang sudah membelinya.
 - Hutan Rimba (lewat jembatan di barat desa): Lapangan Panahan, Lintasan Kuda, lomba renang di telaga, Kebun Buah, dan pencarian bunga langka. Tamu boleh ikut bermain, tetapi hadiahnya untuk warga.

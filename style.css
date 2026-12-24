@@ -108,8 +108,6 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .judul h1 { margin: 0; font-size: 1.7rem; line-height: 1.1; letter-spacing: -0.01em; }
 .judul p { margin: 4px 0 0; font-size: 0.95rem; line-height: 1.35; }
 .judul button { pointer-events: auto; flex: none; }
-#tombol-waktu:not([hidden]) { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 8px; padding: 0 12px 0 9px; font-size: 0.92rem; text-shadow: none; }
-.malam .gambar-matahari, #tombol-waktu:not(.malam) .gambar-bulan { display: none; }
 
 .kontrol {
   position: fixed;
@@ -234,9 +232,9 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 #tombol-tas { display: grid; place-items: center; width: 48px; padding: 0; }
 
 /* Saat bekerja layar hanya berisi tokoh, tenaga, dan bilah kerja. */
-.sedang-kerja :is(#tombol-waktu, .label, .kontrol, .bilah, #analog, #obrolan, #kurir) { visibility: hidden !important; }
+.sedang-kerja :is(.label, .kontrol, .bilah, #analog, #obrolan, #kurir) { visibility: hidden !important; }
 /* Saat lomba, analognya tetap ada dan bilahnya cukup satu baris. */
-.sedang-lomba :is(#tombol-waktu, .label, .kontrol, .bilah, #obrolan, #kurir, #status) { visibility: hidden !important; }
+.sedang-lomba :is(.label, .kontrol, .bilah, #obrolan, #kurir, #status) { visibility: hidden !important; }
 .sedang-lomba #bilah-arena { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 14px; }
 .sedang-lomba #bilah-arena p { flex: 1; margin: 0; line-height: 1.3; font-variant-numeric: tabular-nums; }
 #lepas-panah[aria-disabled="true"] { opacity: 0.55; }
@@ -581,7 +579,7 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
 
 /* ---------- Versi daftar ---------- */
 
-.mode-daftar :is(#tombol-waktu, #kanvas, #label, #status, .kontrol, .bilah, #analog, #kurir) { display: none; }
+.mode-daftar :is(#kanvas, #label, #status, .kontrol, .bilah, #analog, #kurir) { display: none; }
 .mode-daftar { display: flex; flex-direction: column; }
 .mode-daftar .judul { position: relative; top: 0; left: 0; right: 0; padding: calc(var(--jarak) + env(safe-area-inset-top)) var(--jarak) var(--jarak); }
 

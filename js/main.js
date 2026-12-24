@@ -17,7 +17,6 @@ const CARA_PANDANG = [
   { id: 'mata', nama: 'Kamera dari mata tokoh' },
 ];
 const KUNCI_KAMERA = 'desa-hijrah-kamera-v1';
-const KUNCI_WAKTU = 'desa-hijrah-waktu-v1';
 const BIDANG = 42; // lebar pandang kamera dari atas, dalam derajat
 const BATAS_GESER = 32; // titik pandang tidak boleh lebih jauh dari ini dari pusat desa
 
@@ -54,7 +53,7 @@ const JAUH_DELMAN = 130; // tujuan yang lebih jauh dari ini diantar delman, supa
 
 async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAntar, saatPindahBlok, saatArena, saatPetik) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
-  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }, { buatArena }, { PILIHAN_WAKTU, jamDesa, suasanaJam }] = await Promise.all([
+  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }, { buatArena }, { jamDesa, suasanaJam }] = await Promise.all([
     import('three'),
     import('../lib/MapControls.js'),
     import('./desa.js'),
@@ -998,13 +997,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
   /* ---------- Cahaya desa mengikuti jumlah lentera ---------- */
 
   let terang = 0; // makin banyak lentera, makin terang desanya
-  let pilihanWaktu = PILIHAN_WAKTU[0];
-  try {
-    pilihanWaktu = PILIHAN_WAKTU.find((p) => p.id === localStorage.getItem(KUNCI_WAKTU)) ?? PILIHAN_WAKTU[0];
-  } catch {
-    // Pilihan lama tidak terbaca. Waktunya berganti sendiri.
-  }
-  let jam = pilihanWaktu.jam ?? jamDesa();
+  let jam = jamDesa();
   let jamGambar = null;
 
   function aturTerang(total) {
@@ -1026,9 +1019,9 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     document.documentElement.style.setProperty('--redup', w.malam.toFixed(3));
     mintaGambar();
   }
-  // Jam bergeser perlahan. Setelah tombol waktu ditekan, langitnya berubah dalam sekitar dua detik.
+  // Jam bergeser perlahan. Setelah halaman lama ditinggal, langitnya menyusul dalam sekitar dua detik.
   function majukanWaktu(dt) {
-    const beda = (((pilihanWaktu.jam ?? jamDesa()) - jam + 36) % 24) - 12;
+    const beda = ((jamDesa() - jam + 36) % 24) - 12;
     if (beda === 0) return;
     jam = (jam + (Math.abs(beda) < 0.05 || tenang.matches ? beda : beda * Math.min(1, dt * 2.4)) + 24) % 24;
     if (jamGambar === null || Math.abs(jam - jamGambar) > 0.012) terapkanWaktu();
@@ -1234,17 +1227,6 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       tapakLalu = '';
       pasangKamera(pandanganUtama());
     },
-    // Pagi, siang, sore, malam, atau berganti sendiri. Mengembalikan pilihan barunya.
-    gantiWaktu() {
-      pilihanWaktu = PILIHAN_WAKTU[(PILIHAN_WAKTU.indexOf(pilihanWaktu) + 1) % PILIHAN_WAKTU.length];
-      try {
-        localStorage.setItem(KUNCI_WAKTU, pilihanWaktu.id);
-      } catch {
-        // Tidak bisa disimpan. Pilihannya tetap berlaku sampai halaman ditutup.
-      }
-      return pilihanWaktu;
-    },
-    get waktu() { return { pilihan: pilihanWaktu, jam: pilihanWaktu.jam ?? jamDesa() }; },
     aturCahaya(jumlah) {
       desa.aturCahaya(jumlah);
       aturTerang(jumlah);
