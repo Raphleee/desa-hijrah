@@ -135,7 +135,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     return el('section', {},
       el('h3', {}, 'Kurir desa'),
       el('p', {}, `Antar pesanan ke rumah warga. Upahnya ${UPAH_KURIR} koin, ditambah ${BONUS_KURIR} kalau cepat. Tidak memakai tenaga.`),
-      tombol('ambil-pesanan', sisa ? `Ambil pesanan (sisa ${sisa})` : 'Pesanan hari ini habis', () => aksi('pesanan', {}, () => `Antar ${kurir.isi} ke ${kurir.nama}. Ikuti papan kuning.`, () => {
+      tombol('ambil-pesanan', gratis() ? 'Ambil pesanan' : sisa ? `Ambil pesanan (sisa ${sisa})` : 'Pesanan hari ini habis', () => aksi('pesanan', {}, () => `Antar ${kurir.isi} ke ${kurir.nama}. Ikuti papan kuning.`, () => {
 
         if (!ui.modeDaftar()) ui.tutup();
       }), { kelas: 'pilih', mati: !sisa }));
@@ -372,7 +372,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
 
   function rincianBarang(b) {
     const n = punya(b.id);
-    const milikProfesi = RESEP.some((r) => r.bahan[b.id] && r.profesi === u.profesi);
+    const milikProfesi = RESEP.some((r) => r.bahan[b.id] && (gratis() || r.profesi === u.profesi));
     return el('section', { kelas: 'rincian', id: 'rincian-barang' },
       el('div', { kelas: 'judul-barang' }, gambarBarang(b.id), el('h3', {}, `${b.nama} × ${n}`)),
       n > 0 && el('div', { kelas: 'aksi' }, [
@@ -516,7 +516,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
 
   function isiTempat(t) {
     const p = profesi();
-    const cocok = p?.tempat.includes(t.id);
+    const cocok = gratis() || p?.tempat.includes(t.id);
     return [
       t.id === 'dermaga' && el('section', { kelas: 'tukang' },
         el('p', {}, 'Perahu siap mengantarmu ke Pulau Jelajah. Di sana ada Pantai Mutiara dan Gua Teka-teki.'),
@@ -527,7 +527,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
         tombolKerja(t),
         el('p', {}, `Di Tasmu ada ${punya(t.hasil)} ${barang(t.hasil).nama.toLowerCase()}.`),
         u.perkakas > 0 && t.tenaga === 1 && el('p', { kelas: 'keterangan' }, `Perkakasmu menambah 1 hasil, masih bisa dipakai ${u.perkakas} kali.`),
-        el('p', { kelas: 'keterangan' }, `Hanya ${p.nama.toLowerCase()} yang bisa bekerja di sini, jadi warga lain mencari ${olahanDari(t)} buatanmu.`),
+        el('p', { kelas: 'keterangan' }, gratis() ? 'Sebagai admin, kamu bisa bekerja di semua tempat dan tenagamu tidak berkurang.' : `Hanya ${p.nama.toLowerCase()} yang bisa bekerja di sini, jadi warga lain mencari ${olahanDari(t)} buatanmu.`),
         tombolMakan(),
         tombol('ke-bengkel', 'Olah di Bengkel', () => ui.datangi('bengkel'), { kelas: 'tombol-teks' }),
       ]),
@@ -537,10 +537,10 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   function isiKerja() {
     const tahan = belumSiap('Warga bisa bekerja, mengolah hasilnya, lalu menjualnya di Pasar.');
     if (tahan) return [tahan];
-    const milik = TEMPAT_KERJA.filter((t) => profesi()?.tempat.includes(t.id));
+    const milik = TEMPAT_KERJA.filter((t) => gratis() || profesi()?.tempat.includes(t.id));
     const lain = TEMPAT_KERJA.filter((t) => !milik.includes(t));
     return [
-      el('p', { kelas: 'pengantar' }, profesi() ? `Profesimu ${profesi().nama.toLowerCase()}. Barang dari profesi lain kamu beli di Pasar.` : 'Pilih profesi di Bengkel dulu. Tiap profesi punya tempat kerja sendiri.'),
+      el('p', { kelas: 'pengantar' }, gratis() ? 'Sebagai admin, kamu bisa bekerja di semua tempat dan tenagamu tidak berkurang.' : profesi() ? `Profesimu ${profesi().nama.toLowerCase()}. Barang dari profesi lain kamu beli di Pasar.` : 'Pilih profesi di Bengkel dulu. Tiap profesi punya tempat kerja sendiri.'),
       batangTenaga(),
       tombolMakan(),
       milik.length > 0 && el('ul', {}, milik.map((t) => baris(t.nama, `${barang(t.hasil).nama} · ${t.tenaga} tenaga`,
@@ -548,7 +548,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
           ? tombol(`kerja-${t.id}`, t.aksi, () => aksi('kerja', { tempat: t.id, pas: false }, (h) => `Kamu mendapat ${h.dapat} ${barang(t.hasil).nama.toLowerCase()}.`), { mati: tenaga() < t.tenaga })
           : tombol(`ke-${t.id}`, 'Datangi', () => ui.datangi(t.id), { sebut: `Datangi ${t.nama}` })))),
       !ui.modeDaftar() && tombol('ke-bengkel', profesi() ? 'Ke Bengkel' : 'Pilih profesi di Bengkel', () => ui.datangi('bengkel'), { kelas: 'utama lebar' }),
-      el('section', {},
+      lain.length > 0 && el('section', {},
         el('h3', {}, profesi() ? 'Tempat profesi lain' : 'Semua tempat kerja'),
         el('ul', {}, lain.map((t) => baris(t.nama, `${barang(t.hasil).nama} · khusus ${pekerja(t.id).nama.toLowerCase()}`,
           !ui.modeDaftar() && tombol(`ke-${t.id}`, 'Datangi', () => ui.datangi(t.id), { kelas: 'pilih', sebut: `Datangi ${t.nama}` })))),
@@ -571,7 +571,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     const kini = profesi();
     const pilih = (p) => {
       if (kini?.id === p.id) return;
-      if (kini) {
+      if (kini && !gratis()) {
         gantiKe = p.id;
         ui.gambar('batal-profesi');
       } else aksi('profesi', { id: p.id }, () => `Sekarang kamu ${p.nama.toLowerCase()}.`);
@@ -589,7 +589,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   }
 
   function daftarResep() {
-    const milik = RESEP.filter((r) => r.profesi === u.profesi);
+    const milik = RESEP.filter((r) => gratis() || r.profesi === u.profesi);
     if (!milik.length) return null;
     return el('section', {},
       el('h3', {}, 'Buat barang'),
@@ -612,7 +612,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
       el('h3', {}, 'Rakit bahan bangunan'),
       el('ul', {}, baris('1 bahan bangunan', `Butuh ${Object.entries(RAKIT).map(([id, n]) => `${n} ${barang(id).nama.toLowerCase()} (ada ${punya(id)})`).join(' dan ')}`,
         tombol('rakit-bahan', sisa ? 'Rakit' : 'Besok lagi', () => aksi('rakit', {}, () => `1 bahan bangunan jadi. Sekarang kamu punya ${progres.bahan}.`), { mati: !cukup || !sisa, sebut: 'Rakit 1 bahan bangunan' }))),
-      el('p', { kelas: 'keterangan' }, `Untuk memperbesar rumah, tambahan dari kegiatan harian. Bisa ${RAKIT_SEHARI} kali sehari, sisa ${sisa}.`));
+      el('p', { kelas: 'keterangan' }, `Untuk memperbesar rumah, tambahan dari kegiatan harian. ${gratis() ? 'Admin boleh merakit sepuasnya.' : `Bisa ${RAKIT_SEHARI} kali sehari, sisa ${sisa}.`}`));
   }
 
   function isiBengkel() {
