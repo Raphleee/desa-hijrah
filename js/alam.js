@@ -7,14 +7,6 @@ const PERMUKAAN = -1.15; // tinggi air laut
 const JARI_LANGIT = 330;
 const PULAU = [{ x: 0, z: 0, jari: JARI_DESA }, KAMPUNG, TAMAN, JELAJAH, RIMBA];
 
-// Warna saat lentera masih sedikit (redup) dan saat desa sudah terang.
-const SUASANA = {
-  atas: ['#17324d', '#4f86a3'],
-  tengah: ['#5c6f86', '#a9c9c4'],
-  ufuk: ['#c08d7c', '#f3d3a4'],
-  laut: ['#6d86ab', '#ffffff'],
-};
-
 export function buatAlam(scene) {
   const grup = new THREE.Group();
   const darat = { posisi: [], warna: [] };
@@ -50,6 +42,33 @@ export function buatAlam(scene) {
   langit.frustumCulled = false;
   grup.add(langit);
 
+  // Matahari, bulan, dan bintang. Ikut bergerak bersama langit.
+  const bulatan = (jari, warna, opacity = 1) => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(jari, 28), new THREE.MeshBasicMaterial({ color: warna, fog: false, depthWrite: false, transparent: opacity < 1, opacity }));
+    m.renderOrder = -0.5;
+    m.frustumCulled = false;
+    return m;
+  };
+  const matahari = new THREE.Group();
+  matahari.add(bulatan(26, '#ffd890', 0.3), bulatan(15, '#ffe9b8'));
+  const bulan = new THREE.Group();
+  bulan.add(bulatan(17, '#9fb6ea', 0.22), bulatan(9, '#f3f1df'));
+  bulan.position.set(-190, 125, -190);
+  bulan.lookAt(0, 0, 0);
+  const letakBintang = [];
+  for (let i = 0; i < 260; i++) {
+    const y = 0.13 + ((i * 0.618) % 1) * 0.85;
+    const r = Math.sqrt(1 - y * y);
+    letakBintang.push(Math.sin(i * 2.39996) * r * 315, y * 315, Math.cos(i * 2.39996) * r * 315);
+  }
+  const bintang = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(letakBintang, 3)),
+    new THREE.PointsMaterial({ color: '#f4f6ff', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false }),
+  );
+  bintang.renderOrder = -0.7;
+  bintang.frustumCulled = false;
+  langit.add(matahari, bulan, bintang);
+
   // Laut: dalam, lalu makin dangkal ke arah pantai.
   const air = { posisi: [], warna: [] };
   const lepas = { posisi: [], warna: [] };
@@ -68,6 +87,7 @@ export function buatAlam(scene) {
   // Bukit di kejauhan. Letaknya tidak rata supaya terlihat alami.
   for (let i = 0; i < 17; i++) {
     const s = (i / 17) * Math.PI * 2 + (i % 3) * 0.09;
+    if (Math.sin(s) < -0.84) continue; // barat dibiarkan laut lepas, tempat matahari terbenam
     const r = 215 + (i % 4) * 14;
     const besar = 26 + ((i * 7) % 5) * 7;
     const x = 10 + Math.sin(s) * r;
@@ -130,13 +150,10 @@ export function buatAlam(scene) {
   scene.fog = kabut;
   scene.add(grup);
 
-  const campur = (nama, t) => new THREE.Color(SUASANA[nama][0]).lerp(new THREE.Color(SUASANA[nama][1]), t);
   return {
-    // t: 0 saat lentera belum ada, 1 saat desa sudah terang.
-    aturTerang(t) {
-      const atas = campur('atas', t);
-      const tengah = campur('tengah', t);
-      const ufuk = campur('ufuk', t);
+    // w: suasana menurut jam desa, dari waktu.js.
+    aturWaktu(w) {
+      const { atas, tengah, ufuk } = w;
       const { position, color } = bentukLangit.attributes;
       for (let i = 0; i < position.count; i++) {
         const y = Math.max(0, position.getY(i) / JARI_LANGIT);
@@ -146,7 +163,14 @@ export function buatAlam(scene) {
       }
       color.needsUpdate = true;
       kabut.color.copy(ufuk);
-      laut.material.color.copy(campur('laut', t));
+      laut.material.color.copy(w.laut);
+      ombak.material.color.set('#d5eef0').multiplyScalar(1 - w.malam * 0.5);
+      matahari.position.fromArray(w.matahari).setLength(300);
+      matahari.lookAt(langit.position);
+      matahari.visible = w.matahari[1] > -0.12;
+      bulan.visible = w.malam > 0.45;
+      bintang.visible = w.malam > 0.4;
+      bintang.material.opacity = Math.max(0, w.malam - 0.4) * 1.5;
     },
     bahanAir: laut.material,
     ikutiKamera(posisi) {

@@ -8,21 +8,24 @@ const di = (x, z) => ({ x: RIMBA.x + x, z: RIMBA.z + z });
 // "jari" untuk ketukan dan halangan pohon, "tinggi" untuk papan nama.
 export const TEMPAT_RIMBA = {
   telaga: { ...di(3.4, -5.2), jari: 1.6, tinggi: 3 },
-  pacuan: { ...di(9.5, -0.4), jari: 1.6, tinggi: 3 },
+  pacuan: { ...di(7.8, -3), jari: 1.6, tinggi: 3 },
   panahan: { ...di(15.6, -5), jari: 1.8, tinggi: 3.4 },
   kebunbuah: { ...JALUR_KUDA, jari: 2.2, tinggi: 3.6 },
-  kemah: { ...di(-15.5, -2.5), jari: 2, tinggi: 3 },
+  kemah: { ...di(-17.2, -2.2), jari: 2, tinggi: 3 },
 };
 export const PINTU_RIMBA = {
   telaga: di(2.6, -3.2),
   pacuan: di(9.2, 1.4),
   panahan: di(12.6, -4),
   kebunbuah: { x: JALUR_KUDA.x, z: JALUR_KUDA.z + 2.6 },
-  kemah: di(-12.6, -1.4),
+  kemah: di(-15, -2.2),
 };
+export const LAMPU_RIMBA = [di(18.4, 3), di(13.9, -2.6), di(6, -2.5), di(0.8, -2.3), di(-13.200, 3)];
 export const PEMANAH = di(12, -5.6);
 export const SASARAN_PANAH = { ...di(12, -17), y: 1.7, jari: 1.15 };
 const TEBING = di(-4, -17.4);
+const TENDA = di(-14.6, -7);
+const KURSI = [di(-19.6, 0.4), di(-19.6, 2)]; // menghadap laut
 
 // Garis tengah lintasan, dipakai untuk menggambar, memasang gerbang, dan memeriksa apakah kudanya keluar jalur.
 export const titikJalur = (t) => ({ x: JALUR_KUDA.x + Math.sin(t) * JALUR_KUDA.rx, z: JALUR_KUDA.z - Math.cos(t) * JALUR_KUDA.rz });
@@ -31,9 +34,9 @@ export const jarakJalur = (x, z) => Math.min(...GARIS.map((g) => Math.hypot(g.x 
 export const LEBAR_JALUR = 3.4;
 
 const JALAN_RIMBA = [
-  [{ x: -29, z: RIMBA.z }, di(12, 0), 3],
-  [di(12, 0), di(-12.4, -1.4), 2.4],
-  [di(12, 0), di(12.4, -5), 2.4],
+  [{ x: -29, z: RIMBA.z }, di(12, 0), 4.6],
+  [di(12, 0), di(-15.4, -2), 3.4],
+  [di(12, 0), di(12.4, -5), 3.4],
 ];
 
 function jarakGaris(x, z, a, b) {
@@ -49,7 +52,7 @@ const BUAH = [-7.6, -4.2, 4.2, 7.6].flatMap((x) => [-3, 0.4, 3.6].filter((z) => 
 // Pohon hutan. Tidak menimpa jalan, air, lapangan panah, atau lintasan.
 export function pohonRimba(acak) {
   const hasil = [];
-  for (let i = 0; i < 2600 && hasil.length < 78; i++) {
+  for (let i = 0; i < 2600 && hasil.length < 60; i++) {
     const s = acak() * Math.PI * 2;
     const r = Math.sqrt(acak()) * (RIMBA.jari - 1.4);
     const x = RIMBA.x + Math.sin(s) * r;
@@ -59,10 +62,11 @@ export function pohonRimba(acak) {
     if (Math.hypot(x - TELAGA.x, z - TELAGA.z) < TELAGA.jari + 1.7 || Math.hypot(x - TEBING.x, (z - TEBING.z) * 1.5) < 8.4) continue;
     if (jarakJalur(x, z) < LEBAR_JALUR / 2 + 1.3 || Math.hypot((x - JALUR_KUDA.x) / JALUR_KUDA.rx, (z - JALUR_KUDA.z) / JALUR_KUDA.rz) < 1) continue;
     if (dx > 8.8 && dx < 15.6 && dz < 0) continue;
+    if (dx < -7 && dz > -11 && dz < 7) continue; // perkemahan memandang laut, jadi pantainya dibiarkan lapang
     if (Math.hypot(dx - 15.6, dz + 1.5) < 5.4) continue; // supaya gubuk panahan terlihat
     if (JALAN_RIMBA.some(([a, b, lebar]) => jarakGaris(x, z, a, b) < lebar / 2 + 1)) continue;
     if ([...Object.values(TEMPAT_RIMBA), ...Object.values(PINTU_RIMBA)].some((t) => Math.hypot(x - t.x, z - t.z) < 2.6)) continue;
-    if (hasil.some((h) => Math.hypot(x - h.x, z - h.z) < 2)) continue;
+    if (hasil.some((h) => Math.hypot(x - h.x, z - h.z) < 2.9)) continue;
     hasil.push({ x, z, putar: acak() * Math.PI, skala: 0.85 + acak() * 0.75 });
   }
   return hasil;
@@ -72,7 +76,7 @@ const bundar = (k, jari, dx = 0, dz = 0) => ({ x: k.x + dx, z: k.z + dz, jari })
 export const RINTANGAN_RIMBA = [
   ...[-6, -3, 0, 3, 6].map((x) => bundar(TEBING, 2.3, x, Math.abs(x) > 4 ? 0.7 : 0)),
   bundar(TEMPAT_RIMBA.telaga, 0.6), bundar(TEMPAT_RIMBA.pacuan, 0.6), bundar(TEMPAT_RIMBA.panahan, 1),
-  bundar(SASARAN_PANAH, 1), bundar(TEMPAT_RIMBA.kemah, 1.6), bundar(TEMPAT_RIMBA.kemah, 0.5, 2.4, 1.6),
+  bundar(SASARAN_PANAH, 1), bundar(TENDA, 1.6), bundar(TEMPAT_RIMBA.kemah, 0.6), ...KURSI.map((k) => bundar(k, 0.5)),
   ...BUAH.map((b) => bundar(b, 0.4)),
 ];
 export const TINGGI_RIMBA = [...RINTANGAN_RIMBA.slice(0, 5).map((r) => ({ ...r, jari: 2.6 })), ...BUAH.map((b) => ({ ...b, jari: 1.1 }))];
@@ -81,12 +85,13 @@ export function buatRimba({ Perakit, kotak, tabung, cakram, atap, bahanWarna, WA
   const grup = new THREE.Group();
   const p = new Perakit().di(0, 0);
   p.tambah(new THREE.CylinderGeometry(RIMBA.jari, RIMBA.jari - 0.7, 1.6, 34), '#6b9c50', RIMBA.x, -0.8, RIMBA.z);
-  for (const [x, z, j] of [[-15, -3, 4.4], [16, 4, 3], [-13, 15, 3.4], [6, -15, 2.8], [-14, -12, 3]]) p.tambah(cakram(j, 9), '#7cad5b', RIMBA.x + x, 0.02, RIMBA.z + z);
+  for (const [x, z, j] of [[16, 4, 3], [-13, 15, 3.4], [6, -15, 2.8], [-14, -12, 3]]) p.tambah(cakram(j, 9), '#7cad5b', RIMBA.x + x, 0.02, RIMBA.z + z);
   const jalan = ([a, b, lebar], w = WARNA.jalan) => {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     p.tambah(new THREE.PlaneGeometry(lebar, Math.hypot(dx, dz)).rotateX(-Math.PI / 2), w, a.x + dx / 2, 0.045, a.z + dz / 2, { ry: Math.atan2(dx, dz) });
   };
+  p.tambah(cakram(6.2, 18), '#ecd6a4', RIMBA.x - 15.6, 0.03, RIMBA.z - 1.8); // pasir perkemahan
   for (const j of JALAN_RIMBA) jalan(j);
 
   // Jembatan kayu dari desa, dengan gapura bambu di ujungnya.
@@ -95,10 +100,10 @@ export function buatRimba({ Perakit, kotak, tabung, cakram, atap, bahanWarna, WA
   for (const sisi of [-1, 1]) {
     p.tambah(kotak(9.8, 0.12, 0.14), WARNA.kayuTua, -37.8, 0.85, RIMBA.z + sisi * (SETENGAH_JEMBATAN - 0.05));
     for (let i = 0; i < 7; i++) p.tambah(kotak(0.18, 1, 0.18), WARNA.kayuTua, -33 - i * 1.6, 0, RIMBA.z + sisi * (SETENGAH_JEMBATAN - 0.05));
-    p.tambah(tabung(0.14, 0.18, 4, 7), '#8fae57', -32.4, 0, RIMBA.z + sisi * 2.3);
+    p.tambah(tabung(0.14, 0.18, 4, 7), '#8fae57', -32.4, 0, RIMBA.z + sisi * 3.2);
   }
-  p.tambah(kotak(0.3, 0.3, 5.6), '#7c9a49', -32.4, 3.7, RIMBA.z);
-  p.tambah(kotak(0.14, 0.8, 2.6), WARNA.kayu, -32.3, 2.9, RIMBA.z);
+  p.tambah(kotak(0.3, 0.3, 7.4), '#7c9a49', -32.4, 3.7, RIMBA.z);
+  p.tambah(kotak(0.14, 0.8, 3.4), WARNA.kayu, -32.3, 2.9, RIMBA.z);
   for (const z of [-0.8, 0, 0.8]) p.tambah(new THREE.ConeGeometry(0.24, 0.5, 5), '#dff0c0', -32.2, 3.3, RIMBA.z + z);
 
   // Tebing batu bertingkat dan telaganya.
@@ -188,16 +193,22 @@ export function buatRimba({ Perakit, kotak, tabung, cakram, atap, bahanWarna, WA
 
   // Perkemahan: tenda, api unggun, dan batang kayu untuk duduk.
   const k = TEMPAT_RIMBA.kemah;
-  p.di(k.x, k.z, 0.7);
+  p.di(TENDA.x, TENDA.z, 0.7);
   p.tambah(new THREE.CylinderGeometry(1.5, 1.5, 2.8, 3).rotateX(Math.PI / 2).rotateZ(Math.PI).scale(1, 0.95, 1), '#d9793f', 0, 0.72, 0);
   p.tambah(new THREE.CylinderGeometry(0.9, 0.9, 0.05, 3).rotateX(Math.PI / 2).rotateZ(Math.PI), '#4a3527', 0, 0.44, 1.41);
-  p.di(k.x + 2.4, k.z + 1.6);
-  kaca.di(k.x + 2.4, k.z + 1.6);
+  p.di(k.x, k.z);
+  kaca.di(k.x, k.z);
   for (let i = 0; i < 7; i++) p.tambah(new THREE.DodecahedronGeometry(0.15), '#8f948d', Math.sin(i * 0.9) * 0.5, 0.08, Math.cos(i * 0.9) * 0.5);
   for (const s of [0.3, 1.4, 2.5]) p.tambah(tabung(0.06, 0.06, 0.8, 5), WARNA.kayuTua, 0, 0.12, 0, { rz: 1.3, ry: s });
   kaca.tambah(new THREE.ConeGeometry(0.26, 0.8, 5), '#ff9d3c', 0, 0.5, 0);
   kaca.tambah(new THREE.ConeGeometry(0.15, 0.5, 5), '#ffe08a', 0.05, 0.42, 0.12);
-  p.tambah(new THREE.CylinderGeometry(0.2, 0.2, 1.7, 7).rotateZ(Math.PI / 2), WARNA.kayu, 0, 0.2, 1.5);
+  for (const z of [-1.6, 1.6]) p.tambah(new THREE.CylinderGeometry(0.2, 0.2, 1.7, 7).rotateZ(Math.PI / 2), WARNA.kayu, 0.2, 0.2, z);
+  for (const s of KURSI) {
+    p.di(s.x, s.z, -Math.PI / 2);
+    p.tambah(kotak(0.8, 0.1, 0.8), '#f3e3c0', 0, 0.36, 0);
+    p.tambah(kotak(0.8, 0.8, 0.1), '#2f8580', 0, 0.42, -0.42, { rx: -0.25 });
+    for (const x of [-0.36, 0.36]) p.tambah(kotak(0.09, 0.4, 0.8), WARNA.kayuTua, x, 0, 0);
+  }
   grup.add(new THREE.Mesh(p.bentuk(), bahanWarna));
 
   // Air terjun: tirai air yang diam dan garis-garis putih yang jatuh.

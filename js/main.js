@@ -17,6 +17,7 @@ const CARA_PANDANG = [
   { id: 'mata', nama: 'Kamera dari mata tokoh' },
 ];
 const KUNCI_KAMERA = 'desa-hijrah-kamera-v1';
+const KUNCI_WAKTU = 'desa-hijrah-waktu-v1';
 const BIDANG = 42; // lebar pandang kamera dari atas, dalam derajat
 const BATAS_GESER = 32; // titik pandang tidak boleh lebih jauh dari ini dari pusat desa
 
@@ -42,7 +43,7 @@ const SUDUT = {
   pacuan: { arah: 0.15, tinggi: 0.9, jarak: 24, y: 0.8 },
   panahan: { arah: 0.35, tinggi: 1.1, jarak: 17, y: 1.5 },
   kebunbuah: { arah: 0.3, tinggi: 1, jarak: 19, y: 1.2 },
-  kemah: { arah: 0.5, tinggi: 1.08, jarak: 14, y: 1 },
+  kemah: { arah: 1.32, tinggi: 1.24, jarak: 13, y: 1.2 },
   rumah: { arah: 0.42, tinggi: 1.1, jarak: 16, y: 1.8 },
   tokoh: { arah: 0.42, tinggi: 1.2, jarak: 7, y: 0.95 },
   kampung: { arah: 0.42, tinggi: 1.12, jarak: 14, y: 1.4 },
@@ -53,7 +54,7 @@ const JAUH_DELMAN = 130; // tujuan yang lebih jauh dari ini diantar delman, supa
 
 async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAntar, saatPindahBlok, saatArena, saatPetik) {
   // Dimuat di sini, bukan di atas berkas. Kalau gagal, menu versi daftar tetap jalan.
-  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }, { buatArena }] = await Promise.all([
+  const [THREE, { MapControls }, { buatDesa }, { buatTokoh }, { buatKerumunan }, { buatAlam }, { buatRuang }, { buatArena }, { PILIHAN_WAKTU, jamDesa, suasanaJam }] = await Promise.all([
     import('three'),
     import('../lib/MapControls.js'),
     import('./desa.js'),
@@ -62,6 +63,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     import('./alam.js'),
     import('./ruang.js'),
     import('./arena.js'),
+    import('./waktu.js'),
   ]);
 
   const tenang = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -455,8 +457,8 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
 
   function batasiGeser() {
     const t = kontrol.target;
-    if (diDarat(t.x, t.z, 2, jumlahBlok) || (Math.abs(t.x) < 3 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 3 && t.x > 28 && t.x < 46)
-      || diRimba(t.x, t.z) || (Math.abs(t.z - RIMBA.z) < 3 && t.x < -28 && t.x > -46)) return;
+    if (diDarat(t.x, t.z, 2, jumlahBlok) || (Math.abs(t.x) < 4 && t.z > 28 && t.z < 46) || (Math.abs(t.z - TAMAN.z) < 4 && t.x > 28 && t.x < 46)
+      || diRimba(t.x, t.z) || (Math.abs(t.z - RIMBA.z) < 4 && t.x < -28 && t.x > -46)) return;
     // Kembali ke pulau yang paling dekat.
     const blok = Array.from({ length: jumlahBlok }, (_, i) => ({ ...letakBlok(i + 1), jari: KAMPUNG.jari }));
     const pulau = [{ x: 0, z: 0, jari: BATAS_GESER }, ...[TAMAN, JELAJAH, RIMBA, ...blok].map((p) => ({ ...p, jari: p.jari - 2 }))]
@@ -995,13 +997,41 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
 
   /* ---------- Cahaya desa mengikuti jumlah lentera ---------- */
 
+  let terang = 0; // makin banyak lentera, makin terang desanya
+  let pilihanWaktu = PILIHAN_WAKTU[0];
+  try {
+    pilihanWaktu = PILIHAN_WAKTU.find((p) => p.id === localStorage.getItem(KUNCI_WAKTU)) ?? PILIHAN_WAKTU[0];
+  } catch {
+    // Pilihan lama tidak terbaca. Waktunya berganti sendiri.
+  }
+  let jam = pilihanWaktu.jam ?? jamDesa();
+  let jamGambar = null;
+
   function aturTerang(total) {
-    const t = Math.min(1, total / 14);
-    langit.intensity = 1.55 + 0.65 * t;
-    matahari.intensity = 1.7 + 0.9 * t;
-    alam.aturTerang(t);
-    document.documentElement.style.setProperty('--redup', (0.85 * (1 - t)).toFixed(3));
+    terang = Math.min(1, total / 14);
+    terapkanWaktu();
+  }
+  function terapkanWaktu() {
+    jamGambar = jam;
+    const w = suasanaJam(jam);
+    const kuat = 0.86 + 0.14 * terang;
+    langit.color.copy(w.kubah);
+    langit.groundColor.copy(w.tanah);
+    langit.intensity = w.kuatKubah * kuat;
+    matahari.color.copy(w.sinar);
+    matahari.intensity = w.kuatSinar * kuat;
+    matahari.position.fromArray(w.arah);
+    alam.aturWaktu(w);
+    desa.aturMalam(w.malam);
+    document.documentElement.style.setProperty('--redup', w.malam.toFixed(3));
     mintaGambar();
+  }
+  // Jam bergeser perlahan. Setelah tombol waktu ditekan, langitnya berubah dalam sekitar dua detik.
+  function majukanWaktu(dt) {
+    const beda = (((pilihanWaktu.jam ?? jamDesa()) - jam + 36) % 24) - 12;
+    if (beda === 0) return;
+    jam = (jam + (Math.abs(beda) < 0.05 || tenang.matches ? beda : beda * Math.min(1, dt * 2.4)) + 24) % 24;
+    if (jamGambar === null || Math.abs(jam - jamGambar) > 0.012) terapkanWaktu();
   }
 
   /* ---------- Putaran gambar ---------- */
@@ -1044,6 +1074,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     }
 
     majukanLayar(dt);
+    majukanWaktu(dt);
     if (leluasa && !berlayar) tokoh.arahkan(arahKemudi());
     if (tuas.jari !== null) ikuti = true; // jari lain boleh menggeser, kamera tetap kembali
     const berjalan = tokoh.majukan(dt);
@@ -1150,6 +1181,14 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       mintaGambar();
     },
     // Melambai, duduk, dan lainnya. Berhenti sendiri begitu tokoh berjalan.
+    // Duduk di perkemahan sambil memandang laut di sebelah barat.
+    dudukMenghadapLaut() {
+      tokoh.hadapKe(-Math.PI / 2);
+      tokoh.aturGerak('duduk');
+      if (!dariAtas()) return;
+      const { x, z } = tokoh.grup.position;
+      terbangKe({ pusat: new THREE.Vector3(x, 1.9, z), jarak: tegak() ? 13 : 9.5, tinggi: 1.33, arah: 1.42, gx: 0, gy: 0 }, 1200);
+    },
     aturGerak(id) {
       berhentiJalan();
       tokoh.aturGerak(id);
@@ -1195,6 +1234,17 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       tapakLalu = '';
       pasangKamera(pandanganUtama());
     },
+    // Pagi, siang, sore, malam, atau berganti sendiri. Mengembalikan pilihan barunya.
+    gantiWaktu() {
+      pilihanWaktu = PILIHAN_WAKTU[(PILIHAN_WAKTU.indexOf(pilihanWaktu) + 1) % PILIHAN_WAKTU.length];
+      try {
+        localStorage.setItem(KUNCI_WAKTU, pilihanWaktu.id);
+      } catch {
+        // Tidak bisa disimpan. Pilihannya tetap berlaku sampai halaman ditutup.
+      }
+      return pilihanWaktu;
+    },
+    get waktu() { return { pilihan: pilihanWaktu, jam: pilihanWaktu.jam ?? jamDesa() }; },
     aturCahaya(jumlah) {
       desa.aturCahaya(jumlah);
       aturTerang(jumlah);

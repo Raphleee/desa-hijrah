@@ -2033,6 +2033,25 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     document.getElementById('tombol-dekat').addEventListener('click', () => { dunia.hentikanTur(); dunia.zoom(0.75); });
     document.getElementById('tombol-jauh').addEventListener('click', () => { dunia.hentikanTur(); dunia.zoom(1.33); });
     document.getElementById('tombol-kamera').addEventListener('click', () => { dunia.hentikanTur(); kabari(`${dunia.gantiKamera()}. Geser layar untuk melihat sekeliling.`); });
+    const tombolWaktu = document.getElementById('tombol-waktu');
+    const NAMA_WAKTU = { pagi: 'Pagi', siang: 'Siang', sore: 'Sore', malam: 'Malam' };
+    const tulisWaktu = () => {
+      const { pilihan, jam } = dunia.waktu;
+      const bagian = jam < 5 || jam >= 18.5 ? 'malam' : jam < 9 ? 'pagi' : jam < 15.5 ? 'siang' : 'sore';
+      const teks = `${NAMA_WAKTU[bagian]}${pilihan.id === 'otomatis' ? '' : ' terus'}`;
+      if (tombolWaktu.lastElementChild.textContent === teks) return;
+      tombolWaktu.classList.toggle('malam', bagian === 'malam');
+      tombolWaktu.lastElementChild.textContent = teks;
+      tombolWaktu.setAttribute('aria-label', `Waktu desa: ${teks.toLowerCase()}. Tekan untuk mengganti.`);
+    };
+    tombolWaktu.hidden = false;
+    tombolWaktu.addEventListener('click', () => {
+      const { id, nama } = dunia.gantiWaktu();
+      tulisWaktu();
+      kabari(id === 'otomatis' ? 'Waktu berganti sendiri. Satu hari di desa 24 menit, bukan jam sungguhan.' : id === 'malam' ? 'Malam. Lampu desa menyala.' : `${nama} di desa.`);
+    });
+    tulisWaktu();
+    setInterval(tulisWaktu, 5000);
     document.getElementById('tombol-awal').addEventListener('click', () => { dunia.hentikanTur(); dunia.gantiPandang(); });
   } else {
     tombolMode.hidden = true;

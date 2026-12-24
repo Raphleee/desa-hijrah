@@ -56,7 +56,7 @@ export function buatBlok(alat) {
   const { Perakit, kotak, tabung, bahanWarna, WARNA, dasar, isiJalan, tamanAwal, pohon, umbul, aspal } = alat;
   const grup = new THREE.Group();
   const boneka = new THREE.Object3D();
-  const bahanKaca = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const { bahanKaca } = alat;
 
   function kembar(bentuk, bahan, maks) {
     const m = new THREE.InstancedMesh(bentuk, bahan, maks);
@@ -98,6 +98,8 @@ export function buatBlok(alat) {
     const [p, kaca] = cetak((a, b) => { isiJalan(a, b, i === 0); taman(a, alat); });
     return [kembar(p.bentuk(), bahanWarna, MAKS_BLOK_RINCI), kembar(kaca.bentuk(), bahanKaca, MAKS_BLOK_RINCI)];
   });
+  // Bulatan cahaya di bawah lampu jalan. Terang tidaknya diatur desa.js menurut jam.
+  const sinar = kembar(alat.bentukSinar(), alat.bahanSinar, MAKS_BLOK_RINCI);
   const meshUmbul = kembar(cetak(umbul)[0].bentuk(), bahanWarna, MAKS_BLOK_RINCI);
   const meshAspal = kembar(cetak(aspal)[0].bentuk(), bahanWarna, MAKS_BLOK_TAMPIL);
 
@@ -114,7 +116,7 @@ export function buatBlok(alat) {
     titian.tambah(kotak(7, 0.12, 0.14), WARNA.kayuTua, 0, 0.85, sisi);
     for (let i = 0; i < 5; i++) titian.tambah(kotak(0.18, 1, 0.18), WARNA.kayuTua, -3.3 + i * 1.65, 0, sisi);
   }
-  for (const x of [-6.2, 6.2]) titian.tambah(kotak(5.8, 0.03, 2.6), WARNA.jalan, x, 0.03, 0);
+  for (const x of [-6.2, 6.2]) titian.tambah(kotak(5.8, 0.03, 4.4), WARNA.jalan, x, 0.03, 0);
   const jembatan = kembar(titian.bentuk(), bahanWarna, MAKS_BLOK_TAMPIL * 2);
 
   // Rumah di blok yang jauh cukup bentuk sederhana.
@@ -139,9 +141,10 @@ export function buatBlok(alat) {
         sekitar.push({ nomor, ...letakBlok(nomor), rinci: Math.max(Math.abs(kol - c.kol), Math.abs(baris - c.baris)) <= 1 });
       }
     }
-    const semua = [tanah, meshDasar, air, jembatan, meshUmbul, meshAspal, ...hiasan.flat()];
+    const semua = [tanah, meshDasar, air, jembatan, meshUmbul, meshAspal, sinar, ...hiasan.flat()];
     for (const m of semua) m.count = 0;
     for (const b of sekitar) {
+      if (b.rinci) taruh(sinar, b.x, b.z, 0, 0.15);
       if (tingkat >= 1 && b.rinci) taruh(meshUmbul, b.x, b.z);
       if (tingkat >= 2) taruh(meshAspal, b.x, b.z);
       if (nomorDiSel(b.kol + 1, b.baris) <= jumlah) taruh(jembatan, b.x + SEL_BLOK / 2, b.z + 1.9);

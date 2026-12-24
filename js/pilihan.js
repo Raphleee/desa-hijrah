@@ -162,7 +162,7 @@ export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di
 
 // Bentuk daratan: pulau desa, pulau perumahan, Pulau Taman, dan jembatan di antaranya.
 export const JARI_DESA = 34;
-export const SETENGAH_JEMBATAN = 1.9; // setengah lebar jembatan
+export const SETENGAH_JEMBATAN = 2.8; // setengah lebar jembatan
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
 export const TAMAN = { x: 51, z: 2, jari: 10 };
 export const JELAJAH = { x: 74, z: 24, jari: 9 }; // hanya bisa dicapai dengan perahu
@@ -232,7 +232,7 @@ function diBlok(x, z, tepi, jumlah) {
 }
 
 export const diJelajah = (x, z) => Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari;
-export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < 2;
+export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < SETENGAH_JEMBATAN + 0.1;
 export function diDarat(x, z, tepi = 0, jumlahBlok = 1) {
   return Math.hypot(x, z) < JARI_DESA - tepi
     || diBlok(x, z, tepi, jumlahBlok)

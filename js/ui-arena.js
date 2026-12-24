@@ -186,7 +186,7 @@ export function buatUiArena({ el, progres, dunia, usaha, ui }) {
         judul: 'Perkemahan',
         isi: () => [
           bagianBunga(),
-          !ui.modeDaftar() && tombol('duduk-api', 'Duduk di dekat api unggun', () => ui.setelahTutup(() => dunia.aturGerak('duduk')), 'pilih lebar'),
+          !ui.modeDaftar() && tombol('duduk-api', 'Duduk memandang laut', () => ui.setelahTutup(() => dunia.dudukMenghadapLaut()), 'pilih lebar'),
         ],
       },
     },
