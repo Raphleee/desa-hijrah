@@ -17,10 +17,10 @@ export const KOIN_SULIT = 10; // jawaban benar studi kasus
 
 // "beli": harga pedagang desa membeli dari warga. "jual": harga pedagang menjual, kalau ia punya.
 export const BARANG = [
-  { id: 'padi', nama: 'Padi', beli: 1 },
-  { id: 'ikan', nama: 'Ikan segar', beli: 1 },
-  { id: 'kayu', nama: 'Kayu', beli: 1 },
-  { id: 'bijih', nama: 'Bijih besi', beli: 1 },
+  { id: 'padi', nama: 'Padi', beli: 1, jual: 3 },
+  { id: 'ikan', nama: 'Ikan segar', beli: 1, jual: 3 },
+  { id: 'kayu', nama: 'Kayu', beli: 1, jual: 3 },
+  { id: 'bijih', nama: 'Bijih besi', beli: 1, jual: 3 },
   { id: 'mutiara', nama: 'Mutiara', beli: 6 },
   { id: 'telur', nama: 'Telur', beli: 2 },
   { id: 'buah', nama: 'Buah', beli: 2 },
@@ -42,7 +42,8 @@ export const PROFESI = [
   { id: 'pandai', nama: 'Pandai besi', tempat: ['tambang'] },
 ];
 
-// Semua warga boleh bekerja di mana saja. Yang sesuai profesinya mendapat hasil lebih banyak.
+// Tiap tempat hanya untuk satu profesi. Hasil profesi lain dibeli di Pasar, supaya barang berputar antarwarga.
+// Bahan mentah juga dijual pedagang dengan harga lebih mahal, untuk berjaga kalau belum ada warga yang menjualnya.
 export const TEMPAT_KERJA = [
   { id: 'sawah', nama: 'Sawah', hasil: 'padi', tenaga: 1, aksi: 'Panen padi' },
   { id: 'dermaga', nama: 'Dermaga', hasil: 'ikan', tenaga: 1, aksi: 'Memancing' },
@@ -62,15 +63,16 @@ export const RESEP = [
   { hasil: 'perkakas', profesi: 'pandai', bahan: { besi: 2, papan: 1 } },
 ];
 
+export const pekerja = (tempat) => PROFESI.find((p) => p.tempat.includes(tempat));
+
 // Gerak tokoh di tiap tempat kerja. "lama" adalah detik untuk sekali kerja.
 export const LAMA_KERJA = 2.4;
 export const GERAK_KERJA = { sawah: 'panen', dermaga: 'pancing', hutan: 'tebang', tambang: 'gali', karang: 'selam' };
 
 // Hasil sekali kerja. "pas" berarti menekan tepat saat penunjuk di tengah.
-export function hasilKerja(tempat, { profesi, pas, perkakas }) {
-  const cocok = PROFESI.find((p) => p.id === profesi)?.tempat.includes(tempat.id) ?? false;
-  if (tempat.tenaga > 1) return cocok ? 2 : 1; // mutiara langka, tidak ditambah
-  return (cocok ? 2 : 1) + (pas ? 1 : 0) + (perkakas ? 1 : 0);
+export function hasilKerja(tempat, { pas, perkakas }) {
+  if (tempat.tenaga > 1) return 2; // mutiara langka, tidak ditambah
+  return 2 + (pas ? 1 : 0) + (perkakas ? 1 : 0);
 }
 
 /* ---------- Kebutuhan rumah ---------- */
@@ -82,12 +84,12 @@ export const KEBUTUHAN = [
   { id: 'lauk', barang: 'ikan-asin', jumlah: 1, koin: 14, cerita: 'Belum ada lauk untuk makan malam.' },
   { id: 'atap', barang: 'papan', jumlah: 1, koin: 14, cerita: 'Ada papan atap yang lapuk. Ganti sebelum hujan.' },
   { id: 'pagar', barang: 'besi', jumlah: 1, koin: 14, cerita: 'Engsel pintu depan berkarat dan perlu besi baru.' },
-  { id: 'tungku', barang: 'kayu', jumlah: 3, koin: 7, cerita: 'Kayu bakar untuk tungku tinggal sedikit.' },
-  { id: 'ternak', barang: 'padi', jumlah: 3, koin: 7, cerita: 'Ayam tetangga dititipkan di rumahmu dan butuh pakan.' },
+  { id: 'tungku', barang: 'kayu', jumlah: 3, koin: 10, cerita: 'Kayu bakar untuk tungku tinggal sedikit.' },
+  { id: 'ternak', barang: 'padi', jumlah: 3, koin: 10, cerita: 'Ayam tetangga dititipkan di rumahmu dan butuh pakan.' },
   { id: 'tamu', barang: 'bekal', jumlah: 1, koin: 20, cerita: 'Ada tamu dari jauh. Siapkan hidangan untuknya.' },
   { id: 'jenguk', barang: 'buah', jumlah: 2, koin: 9, cerita: 'Tetanggamu sakit. Bawakan buah saat menjenguk.' },
   { id: 'sarapan', barang: 'telur', jumlah: 2, koin: 9, cerita: 'Telur untuk sarapan besok belum ada.' },
-  { id: 'ikan', barang: 'ikan', jumlah: 3, koin: 7, cerita: 'Tetangga mengajak bakar ikan bersama nanti sore.' },
+  { id: 'ikan', barang: 'ikan', jumlah: 3, koin: 10, cerita: 'Tetangga mengajak bakar ikan bersama nanti sore.' },
 ];
 export const KEBUTUHAN_SEHARI = 2;
 // Dua kebutuhan yang selalu berbeda, tetap sama sepanjang hari itu.
@@ -204,7 +206,7 @@ const kecil = (id) => barang(id).nama.toLowerCase();
 export const tulisBahan = (bahan) => Object.entries(bahan).map(([id, n]) => `${n} ${kecil(id)}`).join(' + ');
 
 export function asalBarang(id) {
-  const hasil = TEMPAT_KERJA.filter((t) => t.hasil === id).map((t) => `${t.aksi} di ${t.nama}`);
+  const hasil = TEMPAT_KERJA.filter((t) => t.hasil === id).map((t) => `${t.aksi} di ${t.nama} (khusus ${pekerja(t.id).nama.toLowerCase()})`);
   if (id === 'mutiara') hasil.push('Gua Teka-teki');
   for (const r of RESEP) if (r.hasil === id) hasil.push(`Dibuat ${PROFESI.find((p) => p.id === r.profesi).nama.toLowerCase()} dari ${tulisBahan(r.bahan)}`);
   hasil.push(barang(id).jual ? `Lapak warga atau pedagang (${barang(id).jual} koin)` : 'Lapak warga');

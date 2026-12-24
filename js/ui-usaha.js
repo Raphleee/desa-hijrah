@@ -9,7 +9,7 @@ import {
   BARANG, BIAYA_GANTI_PROFESI, HADIAH_GUA, HADIAH_JUARA, HADIAH_TARGET, HARI_LAPAK, KOIN_SULIT, MAKS_HARGA, MAKS_JUMLAH, MAKS_LAPAK, MAKS_SETOR,
   POIN, PROFESI, RESEP, RUMAH_LOMBA, TEMPAT_KERJA, TENAGA_HARIAN, barang,
   KEBUTUHAN, NYAMAN_PER_TENAGA, TENAGA_KEBUTUHAN, bacaTata, nilaiNyaman, tenagaIstirahat,
-  BONUS_DAPUR, LAMA_KERJA, MAKANAN, MAKAN_SEHARI, RAKIT, RAKIT_SEHARI, asalBarang, gunaBarang, tulisBahan,
+  BONUS_DAPUR, LAMA_KERJA, MAKANAN, MAKAN_SEHARI, RAKIT, RAKIT_SEHARI, asalBarang, gunaBarang, pekerja, tulisBahan,
 } from './usaha.js';
 
 const KUNCI = 'desa-hijrah-usaha-v1';
@@ -40,7 +40,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   // Panduan warga baru. Yang sudah pernah dilakukan tidak muncul lagi, walau barangnya sudah terjual.
   const LANGKAH = [
     { id: 'misi', judul: 'Jawab misi cerita', guna: 'Jawaban benar memberi bahan rumah dan koin.', tombol: 'Ke Rumah Cerita', ke: 'cerita', beres: () => progres.pernahMisi },
-    { id: 'profesi', judul: 'Pilih profesi', guna: 'Hasil kerjamu lebih banyak di tempat profesimu.', tombol: 'Ke Bengkel', ke: 'bengkel', beres: () => Boolean(u?.profesi) },
+    { id: 'profesi', judul: 'Pilih profesi', guna: 'Tiap profesi punya tempat kerja sendiri. Barang lainnya kamu beli dari warga lain.', tombol: 'Ke Bengkel', ke: 'bengkel', beres: () => Boolean(u?.profesi) },
     { id: 'kerja', judul: 'Bekerja', guna: 'Tenagamu penuh lagi setiap hari, jadi pakai saja.', tombol: 'Pilih tempat', ke: 'kerja', beres: () => tenaga() < TENAGA_HARIAN || BARANG.some((b) => punya(b.id)) },
     { id: 'olah', judul: 'Olah hasilnya', guna: 'Barang olahan lebih mahal daripada bahan mentahnya.', tombol: 'Ke Bengkel', ke: 'bengkel', beres: () => RESEP.some((r) => r.profesi === u?.profesi && punya(r.hasil)) },
     { id: 'kode', judul: 'Buat kode pemulihan', guna: 'Rumahmu tetap aman kalau ganti HP atau data browser terhapus.', tombol: 'Ke Balai Warga', ke: 'balai', beres: () => Boolean(tetangga.kode) },
@@ -495,21 +495,39 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     document.getElementById('tombol-kegiatan').focus({ preventScroll: true });
   }
 
+  const cariDiPasar = () => { rakPasar = 'lapak'; ui.datangi('pasar'); };
+
+  // Barang jadi dari hasil tempat ini, misalnya bijih menjadi besi.
+  const olahanDari = (t) => barang(RESEP.find((r) => r.bahan[t.hasil]).hasil).nama.toLowerCase();
+
+  // Tempat kerja profesi lain: hasilnya dibeli, bukan diambil sendiri.
+  function bukanTempatku(t) {
+    const p = profesi();
+    const pemilik = pekerja(t.id).nama.toLowerCase();
+    const hasil = barang(t.hasil).nama.toLowerCase();
+    return [
+      el('p', { kelas: 'pengantar' }, el('strong', {}, `Tempat kerja ${pemilik}. `), p
+        ? `Kamu ${p.nama.toLowerCase()}, jadi ${hasil} dan ${olahanDari(t)} kamu beli di Pasar. Mereka juga membutuhkan barang buatanmu.`
+        : 'Kamu belum punya profesi. Pilih dulu di Bengkel, gratis.'),
+      p ? tombol('cari-pasar', 'Cari di Pasar', cariDiPasar, { kelas: 'utama lebar' }) : tombol('ke-bengkel', 'Pilih profesi', () => ui.datangi('bengkel'), { kelas: 'utama lebar' }),
+      p && tombol('ke-tempatku', `Ke ${TEMPAT_KERJA.find((d) => d.id === p.tempat[0]).nama}, tempat kerjamu`, () => ui.datangi(p.tempat[0]), { kelas: 'pilih lebar' }),
+    ];
+  }
+
   function isiTempat(t) {
     const p = profesi();
     const cocok = p?.tempat.includes(t.id);
-    const pemilik = PROFESI.find((d) => d.tempat.includes(t.id));
     return [
       t.id === 'dermaga' && el('section', { kelas: 'tukang' },
         el('p', {}, 'Perahu siap mengantarmu ke Pulau Jelajah. Di sana ada Pantai Mutiara dan Gua Teka-teki.'),
         tombol('naik-perahu', 'Naik perahu', () => ui.naikPerahu())),
-      ...(belumSiap(`Warga bisa ${t.aksi.toLowerCase()} di sini, lalu mengolah dan menjual hasilnya.`) ? [belumSiap(`Warga bisa ${t.aksi.toLowerCase()} di sini, lalu mengolah dan menjual hasilnya.`)] : [
+      ...(belumSiap(`Warga bisa ${t.aksi.toLowerCase()} di sini, lalu mengolah dan menjual hasilnya.`) ? [belumSiap(`Warga bisa ${t.aksi.toLowerCase()} di sini, lalu mengolah dan menjual hasilnya.`)] : !cocok ? bukanTempatku(t) : [
         batangTenaga(),
-        cocok && batangKeahlian(),
+        batangKeahlian(),
         tombolKerja(t),
         el('p', {}, `Di Tasmu ada ${punya(t.hasil)} ${barang(t.hasil).nama.toLowerCase()}.`),
         u.perkakas > 0 && t.tenaga === 1 && el('p', { kelas: 'keterangan' }, `Perkakasmu menambah 1 hasil, masih bisa dipakai ${u.perkakas} kali.`),
-        el('p', { kelas: 'keterangan' }, cocok ? `Kamu ${p.nama.toLowerCase()}, jadi hasilmu di sini lebih banyak.` : `${pemilik.nama} mendapat hasil lebih banyak di sini.${p ? '' : ' Pilih profesimu di Bengkel.'}`),
+        el('p', { kelas: 'keterangan' }, `Hanya ${p.nama.toLowerCase()} yang bisa bekerja di sini, jadi warga lain mencari ${olahanDari(t)} buatanmu.`),
         tombolMakan(),
         tombol('ke-bengkel', 'Olah di Bengkel', () => ui.datangi('bengkel'), { kelas: 'tombol-teks' }),
       ]),
@@ -519,15 +537,22 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
   function isiKerja() {
     const tahan = belumSiap('Warga bisa bekerja, mengolah hasilnya, lalu menjualnya di Pasar.');
     if (tahan) return [tahan];
+    const milik = TEMPAT_KERJA.filter((t) => profesi()?.tempat.includes(t.id));
+    const lain = TEMPAT_KERJA.filter((t) => !milik.includes(t));
     return [
-      el('p', { kelas: 'pengantar' }, profesi() ? `Profesimu ${profesi().nama.toLowerCase()}. Semua tempat boleh didatangi, tetapi hasil terbanyak ada di tempat profesimu.` : 'Pilih profesi di Bengkel dulu supaya hasilmu lebih banyak.'),
+      el('p', { kelas: 'pengantar' }, profesi() ? `Profesimu ${profesi().nama.toLowerCase()}. Barang dari profesi lain kamu beli di Pasar.` : 'Pilih profesi di Bengkel dulu. Tiap profesi punya tempat kerja sendiri.'),
       batangTenaga(),
       tombolMakan(),
-      el('ul', {}, TEMPAT_KERJA.map((t) => baris(t.nama, `${barang(t.hasil).nama} · ${t.tenaga} tenaga${profesi()?.tempat.includes(t.id) ? ' · profesimu' : ''}`,
+      milik.length > 0 && el('ul', {}, milik.map((t) => baris(t.nama, `${barang(t.hasil).nama} · ${t.tenaga} tenaga`,
         ui.modeDaftar()
           ? tombol(`kerja-${t.id}`, t.aksi, () => aksi('kerja', { tempat: t.id, pas: false }, (h) => `Kamu mendapat ${h.dapat} ${barang(t.hasil).nama.toLowerCase()}.`), { mati: tenaga() < t.tenaga })
           : tombol(`ke-${t.id}`, 'Datangi', () => ui.datangi(t.id), { sebut: `Datangi ${t.nama}` })))),
       !ui.modeDaftar() && tombol('ke-bengkel', profesi() ? 'Ke Bengkel' : 'Pilih profesi di Bengkel', () => ui.datangi('bengkel'), { kelas: 'utama lebar' }),
+      el('section', {},
+        el('h3', {}, profesi() ? 'Tempat profesi lain' : 'Semua tempat kerja'),
+        el('ul', {}, lain.map((t) => baris(t.nama, `${barang(t.hasil).nama} · khusus ${pekerja(t.id).nama.toLowerCase()}`,
+          !ui.modeDaftar() && tombol(`ke-${t.id}`, 'Datangi', () => ui.datangi(t.id), { kelas: 'pilih', sebut: `Datangi ${t.nama}` })))),
+        profesi() && tombol('cari-pasar', 'Cari barangnya di Pasar', cariDiPasar, { kelas: 'pilih lebar' })),
       bagianKurir(),
       el('p', { kelas: 'keterangan' }, 'Tenaga penuh lagi tiap ganti hari. Tidak ada yang hilang kalau kamu libur.'),
     ];
@@ -558,7 +583,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
         type: 'button', kelas: 'pilih', id: `profesi-${p.id}`, 'aria-pressed': String(kini?.id === p.id), klik: () => pilih(p),
       }, el('strong', {}, p.nama), el('small', { kelas: 'baris-kedua' }, TENTANG[p.id])))),
       baru && el('div', { kelas: 'yakin' },
-        el('p', {}, `Ganti menjadi ${baru.nama.toLowerCase()} dengan ${BIAYA_GANTI_PROFESI} koin? Barang di Tasmu tetap ada.`),
+        el('p', {}, `Ganti menjadi ${baru.nama.toLowerCase()} dengan ${BIAYA_GANTI_PROFESI} koin? Kamu tidak bisa lagi bekerja sebagai ${kini.nama.toLowerCase()}, tetapi barang di Tasmu tetap ada.`),
         tombol('ya-profesi', 'Ya, ganti', () => aksi('profesi', { id: baru.id }, () => `Sekarang kamu ${baru.nama.toLowerCase()}.`, () => { gantiKe = null; }), { mati: koin() < BIAYA_GANTI_PROFESI }),
         tombol('batal-profesi', 'Tidak jadi', () => { gantiKe = null; ui.gambar(`profesi-${kini.id}`); }, { kelas: 'batal' })));
   }
@@ -594,7 +619,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     const tahan = belumSiap('Warga bisa memilih profesi dan membuat barang di sini.');
     if (tahan) return [tahan];
     return [
-      !profesi() && el('p', { kelas: 'pengantar' }, 'Tiap profesi membuat barang yang berbeda, jadi warga saling membutuhkan. Memilih pertama kali gratis.'),
+      !profesi() && el('p', { kelas: 'pengantar' }, `Kamu hanya bisa bekerja dan membuat barang sesuai profesimu, jadi warga saling membutuhkan. Memilih pertama kali gratis, menggantinya ${BIAYA_GANTI_PROFESI} koin.`),
       !profesi() && pilihProfesi(),
       batangKeahlian(),
       daftarResep(),
@@ -622,7 +647,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
           l.milikku && tombol(`tarik-${l.id}`, 'Tarik', () => aksi('tarik', { id: l.id }, () => `${b.nama} kembali ke Tasmu.`), { kelas: 'pilih', sebut: `Tarik ${b.nama}` }),
           siap() && !l.milikku && tombol(`ambil-${l.id}`, 'Beli 1', () => beli(l, 1), { mati: koin() < l.harga, sebut: `Beli 1 ${b.nama}, ${l.harga} koin` }),
           siap() && !l.milikku && l.jumlah > 1 && koin() >= total && tombol(`ambil-semua-${l.id}`, `Semua, ${total}`, () => beli(l, l.jumlah), { kelas: 'pilih', sebut: `Beli semua ${b.nama}, ${total} koin` }));
-      })) : el('p', { kelas: 'keterangan' }, 'Belum ada yang berjualan. Jadilah yang pertama!')),
+      })) : el('p', { kelas: 'keterangan' }, 'Belum ada yang berjualan. Jadilah yang pertama! Kalau butuh bahan sekarang, lihat Pedagang desa.')),
       siap() ? formulirLapak() : !ui.warga() && ui.ajakanDaftar('Warga bisa ikut berjualan dan berbelanja di lapak.'),
     ];
   }
@@ -664,7 +689,7 @@ export function buatUiUsaha({ el, progres, tetangga, dunia, soal, soalSulit, ui 
     const jual = (b, n) => aksi('jual', { barang: b.id, jumlah: n }, (h) => `Terjual. Kamu mendapat ${h.koin} koin.`);
     return [
       kotakBaru(),
-      el('p', { kelas: 'pengantar' }, 'Pedagang selalu ada, tetapi harganya pas-pasan. Berdagang dengan warga lebih menguntungkan.'),
+      el('p', { kelas: 'pengantar' }, 'Pedagang membeli murah dan menjual mahal. Pakai kalau belum ada warga yang menjual barangnya.'),
       el('section', {},
         el('h3', {}, 'Jual barangmu'),
         isi.length ? el('ul', {}, isi.map((b) => {

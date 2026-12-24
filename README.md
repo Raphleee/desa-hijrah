@@ -74,7 +74,8 @@ Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 - Tiap kegiatan juga memberi 5 koin. Menyapa warga yang sedang online memberi 2 koin, sekali sehari.
 - Studi kasus memberi 10 koin kalau benar, sekali sehari.
 - Koin dipakai di Pasar untuk barang rumah dan berdagang. Koin tidak dijual dan tidak bisa ditukar uang.
-- Profesi: petani, nelayan, tukang kayu, pandai besi. Memilih pertama kali gratis, menggantinya 30 koin. Semua tempat kerja terbuka, tetapi hasil terbanyak ada di tempat profesinya.
+- Profesi: petani, nelayan, tukang kayu, pandai besi. Memilih pertama kali gratis, menggantinya 30 koin. Tiap warga hanya bisa bekerja di tempat profesinya (petani: Sawah; nelayan: Dermaga dan Pantai Mutiara; tukang kayu: Hutan; pandai besi: Tambang). Barang lainnya dibeli di Pasar, supaya hasil semua pekerjaan berputar.
+- Padi, ikan, kayu, dan bijih juga dijual pedagang desa seharga 3 koin (dibeli dari warga 1 koin), supaya warga tidak buntu saat belum ada yang menjual. Harga lapak yang wajar ada di antaranya.
 - Tenaga 10 sehari. Menekan tepat di bagian hijau menambah 1 hasil.
 - Tingkat keahlian: Pemula, Terampil (30), Mahir (100), Ahli (220), Empu (400). Naik dari bekerja di tempat profesinya dan membuat barang. Tiap tingkat menambah hasil kerja sedikit. Hanya terlihat oleh pemiliknya.
 - Kurir desa: 5 pesanan sehari, upah 4 koin, ditambah 3 kalau sampai dalam 25 detik. Terlambat tidak dihukum. Tujuannya dipilih server.
