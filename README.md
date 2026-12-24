@@ -121,11 +121,19 @@ Desa tumbuh sendiri menurut jumlah rumah warga: Desa (25), Desa Maju (100), Kota
 
 Satu blok berisi 12 lahan. Kalau semua terisi, blok berikutnya dibuka otomatis. Paling banyak 400 blok, atau 4.800 rumah.
 
-Semua blok ada di satu peta dan tersambung jembatan. Jadi warga nomor 14 bisa berjalan ke rumah warga nomor 12, dan warga beda blok saling terlihat. Tiap blok punya taman sendiri: air mancur, lapangan bola, atau kolam ikan (bergantian). Tujuan yang sangat jauh (lebih dari 130 langkah) diantar delman.
+Semua blok ada di satu daratan dan tersambung Jalan Raya. Jadi warga nomor 14 bisa berjalan ke rumah warga nomor 12, dan warga beda blok saling terlihat. Tiap blok punya taman sendiri di samping jalan: air mancur, lapangan bola, musala, atau kolam ikan (bergantian). Jalan utama blok selalu kosong dan tembus ke Jalan Raya.
+
+### Jalan Raya dan Bis Kota
+
+- Jalan Raya memisahkan tiap baris blok dan tiap pasang kolom blok. Di persimpangannya ada lampu lalu lintas. Mobil, angkot, dan bis berhenti saat merah dan memberi jalan kepada tokoh.
+- Kendaraan hanya ada di sekitar tokoh, paling banyak 12. Di HP yang lambat, atau kalau gerakan dikurangi di pengaturan HP, kendaraannya tidak ditampilkan.
+- Tiap blok, Pusat Kota, dan desa punya halte. Bis Kota gratis untuk warga dan tamu. Tujuan yang lebih jauh dari 90 langkah otomatis ditempuh dengan bis.
+- Pusat Kota berada di selatan Blok 1 dan bisa didatangi. Bangunannya bertambah mengikuti jumlah warga: kios, ruko, gedung, lalu menara. Di sana juga ada Masjid Kota.
+- Letak jalan, blok, dan Pusat Kota dihitung di `js/pilihan.js`, jalur bis di `js/rute.js`. Server memakai `js/pilihan.js` juga, jadi hidupkan ulang server setelah mengubahnya.
 
 Supaya HP murah tetap ringan, yang digambar rinci hanya blok tempat tokoh berada dan yang bersebelahan. Blok sedikit lebih jauh digambar sederhana, dan sisanya baru muncul saat didekati. Letak blok diatur `letakBlok` di `js/pilihan.js`.
 
-Cara uji: dari popup rumah admin, coba 25, 100, 300, atau 1000 warga, lalu berjalan melewati jembatan. Rumah contohnya tanpa nama dan hanya terlihat di layarmu.
+Cara uji: dari popup rumah admin, coba 25, 100, 300, atau 1000 warga, lalu naik Bis Kota dari menu Kegiatan ke blok yang jauh. Rumah contohnya tanpa nama dan hanya terlihat di layarmu.
 
 ## Versi teks
 
@@ -218,7 +226,9 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 |---|---|
 | `js/main.js` | Tiga cara kamera (atas, belakang tokoh, mata tokoh), sentuhan, cahaya, dan penyambung semua bagian |
 | `js/desa.js` | Bangunan, tanaman, lentera |
-| `js/blok.js` | Blok perumahan ke-2 dan seterusnya, taman, dan jembatannya |
+| `js/blok.js` | Tanah semua blok, serta rumah dan taman blok ke-2 dan seterusnya |
+| `js/jalan-raya.js` | Jalan Raya, lampu lalu lintas, halte, dan kendaraan |
+| `js/rute.js` | Letak halte dan jalur Bis Kota |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/kendaraan.js` | Bentuk dan laju sepeda, skuter, dan kuda |
 | `js/waktu.js` | Jam desa: warna pagi, siang, sore, malam, dan panjang satu hari |
@@ -239,7 +249,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `server/server.mjs` | Server perumahan, dijalankan di laptop admin |
 | `server/saringan.mjs` | Pemeriksa nama rumah |
 | `js/rupa.js` | Bentuk badan dan pakaian tokoh |
-| `js/kota.js` | Bagian kota yang tumbuh menurut jumlah warga |
+| `js/kota.js` | Pusat Kota yang tumbuh menurut jumlah warga |
 | `js/ui-admin.js` | Menu Admin |
 | `server/admin.mjs` | Pemeriksa dan pelaksana perintah admin |
 | `server/kelola-warga.mjs` | Alat admin di laptop: menunjuk admin, ringkasan, Kotak Saran, ganti nama, atau hapus rumah |

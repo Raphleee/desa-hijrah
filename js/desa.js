@@ -1,12 +1,14 @@
 // desa.js: semua benda di desa, dibuat dari bentuk dasar Three.js.
 
 import * as THREE from 'three';
-import { MAKS_BLOK_RINCI, buatBlok } from './blok.js';
-import { buatKota } from './kota.js';
+import { LETAK_MUSALA, MAKS_BLOK_RINCI, adaMusala, buatBlok } from './blok.js';
+import { RINTANGAN_TERMINAL, buatJalanRaya, terminalDesa } from './jalan-raya.js';
+import { PINTU_KOTA, RINTANGAN_KOTA, TEMPAT_KOTA, TINGGI_KOTA, buatKota } from './kota.js';
 import {
-  JARI_DESA as JARI_PULAU, JELAJAH, JUMLAH_PETAK, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, RIMBA, SETENGAH_JEMBATAN, TAMAN, WARNA_ATAP,
+  JARI_DESA as JARI_PULAU, JELAJAH, JUMLAH_PETAK, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, PUSAT_KOTA, RAYA_DESA, RIMBA, SETENGAH_JEMBATAN, TAMAN, TERMINAL, WARNA_ATAP,
   kemajuanProyek, letakBlok, nomorRumah, tingkatDesa,
 } from './pilihan.js';
+import { HALTE_DESA, halteDi } from './rute.js';
 import { LAMPU_RIMBA, PINTU_RIMBA, RINTANGAN_RIMBA, TEMPAT_RIMBA, TINGGI_RIMBA, buatRimba, pohonRimba } from './rimba.js';
 import { bentukBadan } from './rupa.js';
 
@@ -56,21 +58,24 @@ const diSamping = (r) => ({ x: r.x + 1.5, z: r.z + 2.1 }); // tempat penghuni be
 export const PETAK_TETANGGA = [[49, 12], [58, 13], [67, 12]]
   .flatMap(([z, jauh]) => [-6, 6, -jauh, jauh].map((x) => ({ x, z })));
 const PAPAN_KAMPUNG = { x: -4.4, z: 44.2 };
-const POHON_KAMPUNG = [[-17.2, 57], [17.2, 57], [-15.4, 70], [15.4, 70], [-8, 43.4], [8, 43.4], [-16.4, 51.6], [16.4, 51.6]]
+const POHON_KAMPUNG = [[-17.2, 57], [17.2, 57], [-15.4, 70], [15.4, 70], [-8, 43.4], [8, 43.4], [-16.4, 51.6], [16.4, 51.6],
+  [-16.8, 43.4], [16.8, 43.4], [-16.9, 76.3], [16.9, 76.3]]
   .map(([x, z], i) => ({ x, z, putar: i, skala: 0.85 + (i % 3) * 0.12 }));
 
 // Yang membuat perumahan ramai: lampu jalan, taman bermain, gazebo, air mancur, dan hamparan bunga.
 const LAMPU_JALAN = [[-2.85, 46.6], [2.85, 50.6], [-2.85, 55.3], [2.85, 59.6], [-2.85, 64.4], [2.85, 68.6], [-9.2, 55.2], [9.2, 55.2], [-9.2, 64.2], [9.2, 64.2]]
   .map(([x, z]) => ({ x, z }));
 const TAMAN_WARGA = {
-  mancur: { x: 0, z: 76.1, jari: 1.7 }, // di belakangnya harus tersisa jalan ke jembatan blok berikutnya
-  gazebo: { x: -7.6, z: 75, jari: 2 },
-  bermain: { x: 7.4, z: 75, jari: 2.5 },
+  // Semuanya di samping jalan utama, supaya jalan itu tembus sampai Jalan Raya.
+  mancur: { x: -6.2, z: 76, jari: 1.7 },
+  gazebo: { x: -11.6, z: 75.2, jari: 2 },
+  bermain: { x: 7.4, z: 74.9, jari: 2.5 },
 };
+const GAPURA_SELATAN = 77.4;
 const BANGKU_JALAN = [[-4.2, 55.4], [4.2, 55.4], [-4.2, 64.4], [4.2, 64.4], [-3.8, 73.6], [3.8, 73.6]].map(([x, z]) => ({ x, z }));
 const HAMPAR_BUNGA = [
   ...[55.2, 64.2].flatMap((z) => [-13.4, -11.6, -6.6, -5.2, 5.2, 6.6, 11.6, 13.4].map((x) => [x, z])),
-  [-6.4, 45.6], [-3.5, 47.6], [6, 45.6], [3.5, 47.6], [-10.4, 73.3], [10.6, 73.3], [-3.4, 75.6], [3.4, 75.6], [-3.7, 77.8], [3.7, 77.8],
+  [-6.4, 45.6], [-3.5, 47.6], [6, 45.6], [3.5, 47.6], [-8.7, 73.4], [11.4, 73.4], [-14.6, 75.4], [11.6, 76.6], [13.6, 75],
 ];
 
 // Jalan berupa garis dari titik a ke titik b. Setiap rumah punya jalannya sendiri.
@@ -87,6 +92,7 @@ const JALAN = [
   { a: KAVLING.balai, b: { x: -13.5, z: -16.7 }, lebar: 4.4 },
   { a: { x: -10.7, z: 15.2 }, b: { x: 10.7, z: 15.2 }, lebar: 4.6 },
   { a: { x: -10.7, z: 15.2 }, b: KAVLING.pasar, lebar: 4.6 },
+  { a: { x: -19.8, z: 23 }, b: { x: -18.4, z: 13.6 }, lebar: 4 }, // menuju Terminal Desa
   { a: KAVLING.kebun, b: { x: 33.4, z: TAMAN.z }, lebar: 4.6 }, // menuju Pulau Taman
   { a: KAVLING.kebun, b: { x: 21.2, z: 8.6 }, lebar: 4.4 },
   { a: KAVLING.gerbang, b: { x: 0, z: 33.4 }, lebar: 5.4 }, // menuju jembatan
@@ -98,6 +104,9 @@ const LAPANG = [
   ...LETAK_KAMBING.map((t) => ({ ...t, jari: 1.2 })),
   { ...LETAK_EMBER, jari: 1.2 },
   { x: 0, z: 24, jari: 1.5 }, // tempat tokoh mulai
+  { ...TERMINAL, jari: 4.6 },
+  { x: RAYA_DESA, z: 28, jari: 5 },
+  { x: -18.9, z: 26, jari: 2.4 }, // Halte Desa
   { ...PAPAN_KABAR, jari: 1.8 },
   { ...PAPAN_PROYEK, jari: 1.6 },
   { x: KAVLING.pasar.x + 1.6, z: KAVLING.pasar.z + 4.4, jari: 1.6 },
@@ -238,18 +247,17 @@ function jalan(p, { a, b, lebar }) {
 
 // Jalan dan kavling satu blok. Bagian blok ditulis dengan koordinat Blok 1, dan blok.js memakainya lagi untuk blok lain.
 function dasarBlok(p) {
-  jalan(p, { a: { x: 0, z: 40.6 }, b: { x: 0, z: 75 }, lebar: 5 });
+  jalan(p, { a: { x: 0, z: 40.6 }, b: { x: 0, z: 78.1 }, lebar: 5 }); // tembus dari utara ke Jalan Raya
   for (const [baris, jauh] of [[49, 12], [58, 13], [67, 12]]) {
-    jalan(p, { a: { x: -jauh, z: baris + 4 }, b: { x: jauh, z: baris + 4 }, lebar: 3.6 });
+    const ujung = baris === 58 ? 18.5 : jauh; // jalan tengah menyambung ke blok sebelah
+    jalan(p, { a: { x: -ujung, z: baris + 4 }, b: { x: ujung, z: baris + 4 }, lebar: 3.6 });
   }
   for (const k of PETAK_TETANGGA) p.tambah(cakram(2.85, 14), '#9cc96f', k.x, 0.09, k.z);
 }
 
-// Pulau kedua tempat perumahan warga, beserta jembatannya.
+// Jalan dan kavling Blok 1, beserta jembatannya. Tanahnya digambar blok.js.
 function kampung(p) {
   p.di(0, 0);
-  const { x, z, jari } = KAMPUNG;
-  p.tambah(new THREE.CylinderGeometry(jari, jari - 0.7, 1.6, 30), '#86ad5a', x, -0.8, z);
   dasarBlok(p);
 
   // Jembatan kayu.
@@ -266,20 +274,23 @@ function kampung(p) {
   for (const [px, py] of [[-0.45, 1.35], [0.4, 1.4], [0, 1]]) p.tambah(kotak(0.5, 0.24, 0.05), WARNA.emas, px, py, 0.08);
 }
 
+// Gapura di ujung jalan utama blok.
+function gapura(p, kaca, z) {
+  for (const x of [-3.5, 3.5]) {
+    p.tambah(kotak(0.8, 3.4, 0.8), WARNA.krem, x, 0, z);
+    p.tambah(kotak(1, 0.3, 1), WARNA.batu, x, 0, z);
+    p.tambah(atap(1.3, 0.7, 1.3), WARNA.toska, x, 3.4, z);
+    kaca.tambah(kotak(0.3, 0.5, 0.1), WARNA.nyala, x, 2.2, z + 0.42);
+  }
+  p.tambah(kotak(7, 0.5, 0.45), WARNA.krem, 0, 3, z);
+  p.tambah(kotak(7.2, 0.12, 0.6), WARNA.emas, 0, 3.5, z);
+  for (let i = -3; i <= 3; i++) p.tambah(new THREE.OctahedronGeometry(0.16).scale(1, 1.3, 0.5), WARNA.toska, i * 0.88, 3.26, z + 0.24);
+}
+
 function perumahanRamai(p, kaca) {
   p.di(0, 0);
   kaca.di(0, 0);
-  // Gapura di ujung jembatan.
-  for (const x of [-3.5, 3.5]) {
-    p.tambah(kotak(0.8, 3.4, 0.8), WARNA.krem, x, 0, 42.6);
-    p.tambah(kotak(1, 0.3, 1), WARNA.batu, x, 0, 42.6);
-    p.tambah(atap(1.3, 0.7, 1.3), WARNA.toska, x, 3.4, 42.6);
-    kaca.tambah(kotak(0.3, 0.5, 0.1), WARNA.nyala, x, 2.2, 43.02);
-  }
-  p.tambah(kotak(7, 0.5, 0.45), WARNA.krem, 0, 3, 42.6);
-  p.tambah(kotak(7.2, 0.12, 0.6), WARNA.emas, 0, 3.5, 42.6);
-  for (let i = -3; i <= 3; i++) p.tambah(new THREE.OctahedronGeometry(0.16).scale(1, 1.3, 0.5), WARNA.toska, i * 0.88, 3.26, 42.84);
-
+  gapura(p, kaca, 42.6);
   isiJalan(p, kaca, true);
   tamanAwal(p);
 
@@ -304,6 +315,7 @@ function tiangLampu(p, kaca, { x, z }) {
 
 // Lampu, bangku, dan hamparan bunga di sepanjang jalan blok.
 function isiJalan(p, kaca, bungaTaman) {
+  gapura(p, kaca, GAPURA_SELATAN);
   for (const l of LAMPU_JALAN) tiangLampu(p, kaca, l);
   for (const { x, z } of BANGKU_JALAN) {
     p.tambah(kotak(1.3, 0.09, 0.42), '#c48d57', x, 0.42, z);
@@ -320,16 +332,41 @@ function isiJalan(p, kaca, bungaTaman) {
 
 }
 
-// Taman di belakang: lapangan batu, air mancur, gazebo, dan tempat bermain.
-function tamanAwal(p) {
-  p.tambah(cakram(3.2, 18), '#ddd2b6', 0, 0.075, 76.6);
-  const { mancur, gazebo, bermain } = TAMAN_WARGA;
+function airMancur(p, mancur) {
   p.tambah(tabung(1.45, 1.55, 0.45, 14), WARNA.batu, mancur.x, 0.05, mancur.z);
   p.tambah(cakram(1.25, 14), '#56a5b3', mancur.x, 0.52, mancur.z);
   p.tambah(tabung(0.16, 0.26, 1.1, 8), WARNA.krem, mancur.x, 0.4, mancur.z);
   p.tambah(tabung(0.62, 0.22, 0.24, 12), WARNA.batu, mancur.x, 1.4, mancur.z);
   p.tambah(tabung(0.04, 0.12, 0.7, 6), '#d4f0f4', mancur.x, 1.6, mancur.z);
   for (let i = 0; i < 7; i++) p.tambah(tabung(0.03, 0.06, 0.95, 5), '#bfe6ec', mancur.x + Math.sin(i * 0.9) * 0.68, 0.5, mancur.z + Math.cos(i * 0.9) * 0.68);
+}
+
+// Musala kecil. Dipakai di taman blok dan, lebih besar, di Pusat Kota. x dan z dihitung dari titik nol dunia atau blok.
+function musala(p, kaca, x, z, putar, s = 1) {
+  p.di(x, z, putar);
+  kaca.di(x, z, putar);
+  const k = (l, t, d) => kotak(l * s, t * s, d * s);
+  p.tambah(k(4.4, 0.3, 4.2), WARNA.batu);
+  p.tambah(k(3.8, 2.2, 3.1), WARNA.krem, 0, 0.3 * s, -0.3 * s);
+  p.tambah(k(4.2, 0.22, 3.5), WARNA.toska, 0, 2.5 * s, -0.3 * s);
+  p.tambah(tabung(1.12 * s, 1.2 * s, 0.34 * s, 12), WARNA.emas, 0, 2.72 * s, -0.3 * s);
+  p.tambah(kubah(1.15 * s, 1.45 * s), WARNA.toska, 0, 3.05 * s, -0.3 * s);
+  p.tambah(tabung(0.03 * s, 0.06 * s, 0.6 * s, 5), WARNA.emas, 0, 4.45 * s, -0.3 * s);
+  p.tambah(new THREE.TorusGeometry(0.2 * s, 0.05 * s, 5, 10, Math.PI * 1.45), WARNA.emas, 0, 5.2 * s, -0.3 * s, { rz: 2 });
+  for (const sisi of [-1.8, 1.8]) p.tambah(tabung(0.09 * s, 0.11 * s, 2.2 * s, 6), '#fff7e4', sisi * s, 0.3 * s, 1.85 * s);
+  p.tambah(lengkung(1.15 * s, 1.75 * s), WARNA.emas, 0, 0.3 * s, 1.27 * s);
+  p.tambah(lengkung(0.9 * s, 1.55 * s), WARNA.kayuTua, 0, 0.3 * s, 1.34 * s);
+  for (const sisi of [-1.3, 1.3]) kaca.tambah(lengkung(0.5 * s, 1.1 * s), WARNA.nyala, sisi * s, 0.9 * s, 1.28 * s);
+  for (const sisi of [-1, 1]) for (const d of [-1, 0.3]) kaca.tambah(lengkung(0.5 * s, 1.1 * s), WARNA.nyala, sisi * 1.92 * s, 0.9 * s, d * s, { ry: (sisi * Math.PI) / 2 });
+  p.di(0, 0);
+  kaca.di(0, 0);
+}
+
+// Taman di samping ujung jalan: air mancur, gazebo, dan tempat bermain.
+function tamanAwal(p) {
+  p.tambah(cakram(2.3, 18), '#ddd2b6', TAMAN_WARGA.mancur.x, 0.075, TAMAN_WARGA.mancur.z);
+  const { mancur, gazebo, bermain } = TAMAN_WARGA;
+  airMancur(p, mancur);
 
   p.tambah(tabung(1.75, 1.85, 0.26, 8), '#c99258', gazebo.x, 0, gazebo.z);
   for (let i = 0; i < 6; i++) p.tambah(tabung(0.08, 0.09, 2, 6), WARNA.kayuTua, gazebo.x + Math.sin(i * 1.047) * 1.5, 0.26, gazebo.z + Math.cos(i * 1.047) * 1.5);
@@ -851,6 +888,9 @@ export function buatDesa() {
   grup.add(rimba.grup);
   p.di(0, 0);
   kaca.di(0, 0);
+  terminalDesa(p, kaca, { kotak, tabung, cakram });
+  p.di(0, 0);
+  kaca.di(0, 0);
   for (const l of [...lampuDesa, ...LAMPU_RIMBA]) tiangLampu(p, kaca, l);
   for (const l of lentera) {
     p.di(l.x, l.z);
@@ -1250,20 +1290,23 @@ export function buatDesa() {
     return { ...b, kembar };
   });
 
-  // Pusat kota di seberang laut, dan semua blok perumahan. Umbul-umbul mulai tingkat Desa, aspal mulai Desa Maju.
-  const kota = buatKota();
+  // Pusat Kota, jalan raya, dan semua blok perumahan. Umbul-umbul mulai tingkat Desa, aspal mulai Desa Maju.
+  function bentukSinar(daftar) {
+    const posisi = [];
+    const uv = [];
+    for (const l of daftar) {
+      const g = cakram(3.9, 14).toNonIndexed().translate(l.x, 0, l.z);
+      posisi.push(...g.attributes.position.array);
+      uv.push(...g.attributes.uv.array);
+    }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(posisi, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  }
+  const alatKota = { Perakit, kotak, tabung, cakram, atap, bahanWarna, bahanKaca, bahanSinar, WARNA, tiangLampu, musala, airMancur, bentukSinar };
+  const kota = buatKota(alatKota);
+  const jalanRaya = buatJalanRaya(alatKota);
   const blok = buatBlok({
-    Perakit, kotak, tabung, cakram, atap, bahanWarna, bahanKaca, bahanSinar, WARNA, dasar: dasarBlok,
-    bentukSinar() {
-      const posisi = [];
-      const uv = [];
-      for (const l of LAMPU_JALAN) {
-        const g = cakram(3.9, 14).toNonIndexed().translate(l.x - KAMPUNG.x, 0, l.z - KAMPUNG.z);
-        posisi.push(...g.attributes.position.array);
-        uv.push(...g.attributes.uv.array);
-      }
-      return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(posisi, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    },
+    ...alatKota, dasar: dasarBlok, gapura,
+    bentukSinar: () => bentukSinar(LAMPU_JALAN.map((l) => ({ x: l.x - KAMPUNG.x, z: l.z - KAMPUNG.z }))),
     isiJalan, tamanAwal, pohon: POHON_KAMPUNG,
     umbul(p) {
       for (const [i, z] of [45.2, 48.8, 57.4, 60.8, 66.2, 69.8].entries()) {
@@ -1274,18 +1317,22 @@ export function buatDesa() {
       }
     },
     aspal(p) {
-      p.tambah(kotak(5, 0.02, 34.4), '#5d646b', 0, 0.06, 57.8);
-      for (const z of [53, 62, 71]) p.tambah(kotak(26, 0.02, 3.6), '#5d646b', 0, 0.055, z);
-      for (let z = 42; z < 75; z += 1.6) p.tambah(kotak(0.12, 0.02, 0.8), '#f4f1e6', 0, 0.075, z);
-      for (const z of [53, 62, 71]) for (let x = -12; x <= 12; x += 1.6) if (Math.abs(x) > 2.6) p.tambah(kotak(0.8, 0.02, 0.1), '#f4f1e6', x, 0.07, z);
+      p.tambah(kotak(5, 0.02, 37.5), '#5d646b', 0, 0.06, 59.4);
+      for (const z of [53, 62, 71]) p.tambah(kotak(z === 62 ? 37 : 26, 0.02, 3.6), '#5d646b', 0, 0.055, z);
+      for (let z = 42; z < 77.8; z += 1.6) p.tambah(kotak(0.12, 0.02, 0.8), '#f4f1e6', 0, 0.075, z);
+      for (const z of [53, 62, 71]) for (let x = z === 62 ? -17.6 : -12; x <= (z === 62 ? 17.6 : 12); x += 1.6) if (Math.abs(x) > 2.6) p.tambah(kotak(0.8, 0.02, 0.1), '#f4f1e6', x, 0.07, z);
     },
   });
-  grup.add(kota.grup, blok.grup);
+  grup.add(kota.grup, blok.grup, jalanRaya.grup);
 
   // Kavling yang bisa diketuk. Tidak digambar, tetapi tetap dikenali raycaster.
   const sasaranRumah = buatKembar(tabung(2.25, 2.25, 3.75, 10), new THREE.MeshBasicMaterial(), Array(MAKS_BLOK_RINCI * JUMLAH_PETAK).fill({ x: 0, z: 0 }));
   sasaranRumah.visible = false;
   grup.add(sasaranRumah);
+  // Halte dan musala di sekitar tokoh.
+  const sasaranUmum = buatKembar(tabung(1.9, 1.9, 3, 10), new THREE.MeshBasicMaterial(), Array(MAKS_BLOK_RINCI * 2).fill({ x: 0, z: 0 }));
+  sasaranUmum.visible = false;
+  grup.add(sasaranUmum);
 
   let daftarRumah = [];
   let rumahTampil = []; // rumah yang digambar rinci: { no, x, z, r }
@@ -1303,8 +1350,19 @@ export function buatDesa() {
     daftarRumah = rumah;
     gambarKampung();
   }
-  function gambarKampung() {
+  function aturBlok() {
     blok.atur(pusatBlok, jumlahBlok, tingkatSekarang);
+    jalanRaya.atur(blok.sekitar, jumlahBlok);
+    kota.grup.visible = blok.sekitar.some((b) => b.nomor === PUSAT_KOTA);
+    const ids = blok.sekitar.filter((b) => b.rinci).flatMap((b) => [`halte${b.nomor}`, ...(adaMusala(b.nomor) && b.nomor !== PUSAT_KOTA ? [`musala${b.nomor}`] : [])]);
+    ids.forEach((id, i) => letakkan(sasaranUmum, i, tempat[id]));
+    sasaranUmum.count = ids.length;
+    sasaranUmum.userData.ids = ids;
+    sasaranUmum.boundingSphere = null;
+    sasaranUmum.updateMatrixWorld();
+  }
+  function gambarKampung() {
+    aturBlok();
     const menurutNo = new Map(daftarRumah.map((r) => [r.no ?? r.petak, r]));
     const milikku = daftarRumah.find((r) => r.milikku);
     rumahku.visible = Boolean(milikku);
@@ -1315,6 +1373,7 @@ export function buatDesa() {
     const jauh = [];
     const kavling = [];
     for (const b of blok.sekitar) {
+      if (b.nomor === PUSAT_KOTA) continue;
       for (let petak = 0; petak < JUMLAH_PETAK; petak++) {
         const no = nomorRumah(b.nomor, petak);
         const r = menurutNo.get(no);
@@ -1347,6 +1406,7 @@ export function buatDesa() {
   function aturPusat(nomor) {
     pusatBlok = nomor;
     const b = letakBlok(nomor);
+    grupPejalan.visible = nomor !== PUSAT_KOTA;
     grupPejalan.position.set(b.x - KAMPUNG.x, 0, b.z - KAMPUNG.z);
     gambarKampung();
   }
@@ -1355,7 +1415,7 @@ export function buatDesa() {
     kota.atur(jumlah);
     if (tingkat === tingkatSekarang) return;
     tingkatSekarang = tingkat;
-    blok.atur(pusatBlok, jumlahBlok, tingkat);
+    aturBlok();
   }
 
   // Penduduk dan kucing yang berjalan bolak-balik di blok tempat tokoh berada.
@@ -1502,6 +1562,8 @@ export function buatDesa() {
     sawah: { ...SAWAH, tinggi: 2.4 },
     ...TEMPAT_JELAJAH,
     ...TEMPAT_RIMBA,
+    ...TEMPAT_KOTA,
+    haltedesa: { x: halteDi(HALTE_DESA).x, z: halteDi(HALTE_DESA).z, jari: 2, tinggi: 3.6 },
     rimba: { x: -32.4, z: RIMBA.z, jari: 1.4, tinggi: 4.8 },
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 0.4, jari: 3, tinggi: 4 }])),
   };
@@ -1513,7 +1575,7 @@ export function buatDesa() {
     grup.add(m);
     return m;
   });
-  sasaran.push(sasaranRumah);
+  sasaran.push(sasaranRumah, sasaranUmum);
 
   /* ---------- Progres dan animasi ---------- */
 
@@ -1649,7 +1711,9 @@ export function buatDesa() {
     ...RUMAH_WARGA.map((r) => ({ ...diSamping(r), jari: 0.35 })),
     ...PETAK_TETANGGA.map((k) => bundar(k.x, k.z, 2.7)),
     bundar(PAPAN_KAMPUNG.x, PAPAN_KAMPUNG.z, 0.9),
-    ...[-3.5, 3.5].map((x) => bundar(x, 42.6, 0.6)),
+    ...[-3.5, 3.5].flatMap((x) => [bundar(x, 42.6, 0.6), bundar(x, GAPURA_SELATAN, 0.6)]),
+    ...RINTANGAN_TERMINAL,
+    ...RINTANGAN_KOTA,
     ...LAMPU_JALAN.map((l) => bundar(l.x, l.z, 0.15)),
     ...BANGKU_JALAN.map((b) => bundar(b.x, b.z, 0.5)),
     ...Object.values(TAMAN_WARGA).map((t) => bundar(t.x, t.z, t.jari)),
@@ -1669,6 +1733,7 @@ export function buatDesa() {
     ...RUMAH_WARGA.map((r) => bundar(r.x, r.z, 2.1)),
     ...pohon.map((d) => bundar(d.x, d.z, 1.35 * d.skala)),
     ...TINGGI_RIMBA,
+    ...TINGGI_KOTA,
   ];
   // Titik berhenti tokoh di depan tiap tempat.
   const pintu = {
@@ -1690,6 +1755,8 @@ export function buatDesa() {
     perahu: { x: TEMPAT_JELAJAH.perahu.x, z: TEMPAT_JELAJAH.perahu.z },
     proyek: { x: PAPAN_PROYEK.x, z: PAPAN_PROYEK.z + 1.9 },
     ...PINTU_RIMBA,
+    ...PINTU_KOTA,
+    haltedesa: halteDi(HALTE_DESA).tunggu,
     rimba: { x: RIMBA.x + 18.6, z: RIMBA.z },
     ...Object.fromEntries(RUMAH_WARGA.map((r, i) => [`warga${i}`, { x: r.x, z: r.z + 3 }])),
   };
@@ -1705,26 +1772,38 @@ export function buatDesa() {
   };
 
   // Membuka blok sampai jumlah tertentu: alamat rumahnya dan semua rintangannya.
+  const rayaTercatat = new Set();
   function daftarkanBlok(nomor) {
     const b = letakBlok(nomor);
     const dx = b.x - KAMPUNG.x;
     const dz = b.z - KAMPUNG.z;
     tempat[`blok${nomor}`] = { x: b.x, z: b.z + 1.9, jari: 3, tinggi: 6.5 };
     pintu[`blok${nomor}`] = { x: b.x, z: b.z + 1.9 };
+    const h = halteDi(nomor);
+    tempat[h.id] = { x: h.x, z: h.z, jari: 2, tinggi: 3.6 };
+    pintu[h.id] = h.tunggu;
+    const raya = jalanRaya.rintangan(nomor, rayaTercatat);
+    if (nomor === PUSAT_KOTA) return raya;
+    if (adaMusala(nomor)) {
+      const m = { x: b.x + LETAK_MUSALA.x, z: b.z + LETAK_MUSALA.z };
+      tempat[`musala${nomor}`] = { ...m, jari: 2.6, tinggi: 5.4 };
+      pintu[`musala${nomor}`] = { x: m.x - 3.6, z: m.z };
+    }
     for (let petak = 0; petak < JUMLAH_PETAK; petak++) {
       const no = nomorRumah(nomor, petak);
       const k = letakRumah(no);
       tempat[`tetangga${no}`] = { ...k, jari: 3, tinggi: 5 };
       pintu[`tetangga${no}`] = { x: k.x, z: k.z + 3.6 };
     }
-    if (nomor === 1) return []; // rintangannya sudah termasuk di atas
+    if (nomor === 1) return raya; // yang lain sudah termasuk di atas
     const geser = (daftar, jari) => daftar.map((d) => bundar(d.x + dx, d.z + dz, jari ?? 0.55 * d.skala));
     return [
+      ...raya, ...[-3.5, 3.5].flatMap((x) => [bundar(b.x + x, 42.6 + dz, 0.6), bundar(b.x + x, GAPURA_SELATAN + dz, 0.6)]),
       ...geser(PETAK_TETANGGA, 2.7), ...geser(LAMPU_JALAN, 0.15), ...geser(BANGKU_JALAN, 0.5), ...geser(POHON_KAMPUNG),
       ...blok.rintanganTaman(nomor).map((r) => bundar(r.x + b.x, r.z + b.z, r.jari)),
     ];
   }
-  daftarkanBlok(1);
+  rintangan.push(...daftarkanBlok(PUSAT_KOTA), ...daftarkanBlok(1));
   let terdaftar = 1;
   function aturLuas(jumlah) {
     while (terdaftar < jumlah) rintangan.push(...daftarkanBlok(++terdaftar));
@@ -1743,6 +1822,7 @@ export function buatDesa() {
     aturLuas,
     aturPusat,
     pakaiAir: blok.pakaiAir,
+    jalanRaya,
     get rumahTampil() { return rumahTampil; },
     get blokSekitar() { return blok.sekitar.filter((b) => b.rinci); },
     aturPenduduk,

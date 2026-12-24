@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import {
-  POSTUR, RIMBA, RUPA_AWAL, airDi, blokDi, diDarat, diJembatanTaman, diPerumahan, diRimba, letakBlok, nomorDiSel,
+  POSTUR, PUSAT_KOTA, RIMBA, RUPA_AWAL, airDi, blokDi, diDarat, diJembatanTaman, diPerumahan, diRimba, letakBlok, nomorDiSel,
 } from './pilihan.js';
 import { buatKendaraan } from './kendaraan.js';
 import { bentukBadan } from './rupa.js';
@@ -37,12 +37,12 @@ export function buatPeta(rintangan) {
     jumlahBlok = jumlah;
     let kiri = TEPI_KIRI;
     let kanan = 84; // ujung Pulau Jelajah
-    let depan = 82; // ujung Blok 1
-    for (let n = 2; n <= jumlah; n++) {
+    let depan = 90;
+    for (let n = PUSAT_KOTA; n <= jumlah; n++) {
       const b = letakBlok(n);
-      kiri = Math.min(kiri, b.x - 21);
-      kanan = Math.max(kanan, b.x + 21);
-      depan = Math.max(depan, b.z + 21);
+      kiri = Math.min(kiri, b.x - 30);
+      kanan = Math.max(kanan, b.x + 30);
+      depan = Math.max(depan, b.z + 30);
     }
     AWAL_X = kiri;
     SISI = Math.ceil((kanan - kiri) / UKURAN);
@@ -124,9 +124,9 @@ export function buatPeta(rintangan) {
     return hasil;
   }
 
-  // Jembatan yang harus dilewati dari satu blok ke blok lain, dicari per blok supaya tetap cepat di peta besar.
-  function lewatJembatan(dari, ke) {
-    const nomor = (t) => (diPerumahan(t.x, t.z) ? Math.min(jumlahBlok, blokDi(t.x, t.z)) : 1);
+  // Batas blok yang harus dilewati dari satu blok ke blok lain, dicari per blok supaya tetap cepat di peta besar.
+  function lewatBlok(dari, ke) {
+    const nomor = (t) => (diPerumahan(t.x, t.z) ? blokDi(t.x, t.z, jumlahBlok) : 1);
     const awal = nomor(dari);
     const akhir = nomor(ke);
     if (awal === akhir) return [];
@@ -142,7 +142,7 @@ export function buatPeta(rintangan) {
       }
     }
     const titik = [];
-    for (let n = awal; asal.get(n); n = asal.get(n)) {
+    for (let n = awal; asal.get(n) != null; n = asal.get(n)) { // Pusat Kota bernomor 0
       const a = letakBlok(n);
       const b = letakBlok(asal.get(n));
       titik.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 + (a.baris === b.baris ? 1.9 : 0) });
@@ -153,7 +153,7 @@ export function buatPeta(rintangan) {
   function cariJalur(dari, ke) {
     const jalur = [];
     let kini = dari;
-    for (const t of [...lewatJembatan(dari, ke), ke]) {
+    for (const t of [...lewatBlok(dari, ke), ke]) {
       const potongan = cariPotongan(kini, t);
       jalur.push(...potongan);
       kini = potongan.at(-1) ?? kini;

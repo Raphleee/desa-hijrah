@@ -7,8 +7,9 @@ import { PANEL_ARENA, buatUiArena } from './ui-arena.js';
 import { KOTAK_ADMIN, buatUiAdmin, tulisHadiah } from './ui-admin.js';
 import { KOTAK_OBROLAN, buatUiObrolan } from './ui-obrolan.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
+import { HALTE_DESA } from './rute.js';
 import {
-  AKSESORI, CERITA_MULAI, CORAK, HIAS, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KENDARAAN, KOIN_KEGIATAN, KOIN_SAPA, PASAR, POSTUR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
+  AKSESORI, CERITA_MULAI, CORAK, HIAS, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KENDARAAN, KOIN_KEGIATAN, KOIN_SAPA, PASAR, POSTUR, PUSAT_KOTA, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
   TAMBAHAN, TINGKAT_DESA, WARGA, WARNA_ATAP, WARNA_BAJU, WARNA_BAWAHAN, WARNA_KULIT, WARNA_TUTUP, kemajuanProyek, letakBunga, namaBlok, nomorRumah, tingkatDesa, tugasUntuk,
 } from './pilihan.js';
 
@@ -591,10 +592,45 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   }
 
   // Dipanggil dunia 3D saat tokoh masuk ke blok lain.
-  function pindahBlok(nomor, diantar) {
-    if (diantar) kabari(dunia.diKampung() ? `Jauh juga, jadi kamu naik delman ke Blok ${namaBlok(nomor)}.` : 'Jauh juga, jadi kamu naik delman ke desa.');
-    else if (dunia.diKampung() && !popup.open) kabari(`Kamu sampai di Blok ${namaBlok(nomor)}.`);
+  // "turun" adalah halte tempat turun kalau tadi naik bis.
+  function pindahBlok(nomor, turun) {
+    if (turun !== undefined) kabari(`Bis sampai di ${namaHalte(turun)}.`);
+    else if (dunia.diKampung() && !popup.open) kabari(`Kamu sampai di ${nomor === PUSAT_KOTA ? '' : 'Blok '}${namaBlok(nomor)}.`);
     muatPeta(true);
+  }
+
+  const namaHalte = (halte) => (halte === HALTE_DESA ? 'Terminal Desa' : `Halte ${halte === PUSAT_KOTA ? '' : 'Blok '}${namaBlok(halte)}`);
+
+  // Menutup menu, lalu naik bis. "id" adalah tempat yang dituju setelah turun.
+  function naikBis(ke, id) {
+    setelahTutup = () => dunia.naikBis(ke, id);
+    popup.close();
+  }
+  const tombolBis = () => dunia && !modeDaftar && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('halte') }, 'Naik Bis Kota');
+
+  let blokBis = null; // blok yang dipilih di daftar halte
+  function isiHalte() {
+    const sini = dunia.halteSini();
+    const banyak = dunia.jumlahBlok;
+    const ke = (halte, teks, id) => el('button', { type: 'button', kelas: 'pilih', id: `bis-${halte}`, disabled: halte === sini, klik: () => naikBis(halte, id) }, halte === sini ? `${teks} (kamu di sini)` : teks);
+    if (blokBis === null || blokBis > banyak) blokBis = warga()?.kampung ?? 1;
+    const daftarBlok = el('select', { id: 'pilih-blok' },
+      Array.from({ length: banyak }, (_, i) => el('option', { value: String(i + 1) }, `Blok ${namaBlok(i + 1)}`)));
+    daftarBlok.value = String(blokBis);
+    daftarBlok.addEventListener('change', () => { blokBis = Number(daftarBlok.value); });
+    return [
+      el('p', { kelas: 'pengantar' }, `Kamu di dekat ${namaHalte(sini)}. Bisnya gratis untuk semua orang.`),
+      warga() && el('button', { type: 'button', kelas: 'utama lebar', id: 'bis-rumah', klik: () => { setelahTutup = () => dunia.kunjungi(`tetangga${nomorRumah(warga().kampung, warga().petak)}`); popup.close(); } }, 'Pulang ke rumahku'),
+      el('div', { kelas: 'dua', role: 'group', 'aria-label': 'Tujuan bis' },
+        ke(HALTE_DESA, 'Desa dan Masjid'),
+        ke(PUSAT_KOTA, 'Pusat Kota')),
+      el('section', { kelas: 'formulir-nama' },
+        el('h3', {}, 'Ke blok perumahan'),
+        el('label', { for: 'pilih-blok' }, 'Pilih blok'),
+        daftarBlok,
+        el('button', { type: 'button', kelas: 'utama lebar', id: 'bis-blok', klik: () => { if (blokBis === dunia.halteSini()) kabari('Kamu sudah di blok ini.'); else naikBis(blokBis); } }, 'Berangkat')),
+      el('p', { kelas: 'keterangan' }, 'Kalau tujuanmu jauh, tokohmu naik bis sendiri. Kamu cukup mengetuk tempatnya.'),
+    ];
   }
 
   function tampilkanKampung() {
@@ -1347,6 +1383,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           !progres.sapaanSudah && giliran(sapaan.baik) && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('gerbang') }, 'Buka sapaan hari ini'),
           bisaDukung && el('button', { type: 'button', kelas: 'tombol-teks', klik: () => buka('dukung') }, 'Dukung channel'),
           el('button', { type: 'button', kelas: 'tombol-teks', klik: () => datangi('kampung') }, 'Kunjungi Perumahan Warga'),
+          tombolBis(),
           kotakMasalah(soal.masalah),
         ];
       },
@@ -1519,6 +1556,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
             ? el('p', { kelas: 'tanya' }, `${warga().nama}, ${alamatRumah(warga().kampung, warga().petak)}`)
             : null,
           pulang,
+          tombolBis(),
           !warga() && daftarTetangga(), // tamu datang untuk melihat rumah, jadi daftarnya paling atas
           tingkatKini(),
           sedangDiDesa(),
@@ -1526,6 +1564,20 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           warga() ? daftarTetangga() : ajakanDaftar('Mau punya rumah di sini? Mendaftar gratis.'),
         ];
       },
+    },
+
+    halte: { judul: 'Bis Kota', tempat: 'tokoh', hanya3D: true, isi: isiHalte },
+
+    kota: {
+      judul: 'Pusat Kota',
+      isi: () => [
+        el('p', { kelas: 'pengantar' }, 'Pusat Kota tumbuh bersama warganya. Makin banyak rumah, makin banyak dan makin tinggi bangunannya.'),
+        tingkatKini(),
+        el('div', { kelas: 'dua' },
+          el('button', { type: 'button', kelas: 'pilih', klik: () => buka('masjid', false, 'musala0') }, 'Masjid Kota'),
+          el('button', { type: 'button', kelas: 'pilih', klik: () => buka('lomba') }, 'Lomba Blok')),
+        tombolBis(),
+      ],
     },
 
     dukung: {
@@ -1852,6 +1904,18 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       buka(r.milikku ? 'desaku' : 'tetangga', false, id);
       return;
     }
+    if (id.startsWith('halte')) {
+      buka('halte', false, id);
+      return;
+    }
+    if (id.startsWith('musala')) {
+      buka('masjid', false, id);
+      return;
+    }
+    if (id === 'blok0') {
+      buka('kota', false, 'kota');
+      return;
+    }
     if (id.startsWith('blok')) {
       const nomor = Number(id.slice(4));
       if (nomor > tetangga.jumlahBlok) return; // blok percobaan admin
@@ -1899,7 +1963,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     ['Rumah dan barang', ['desaku', 'rawat', 'tas', 'perabot', 'alat', 'atur']],
     ['Bekerja dan belanja', ['kerja', 'bengkel', 'pasar', 'lomba']],
     ['Belajar', ['cerita', 'masjid', 'gua', 'kebun']],
-    ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'rimba', 'admin', 'dukung']],
+    ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'kota', 'rimba', 'admin', 'dukung']],
   ];
   const bolehTampil = (p) => p && !p.hanya3D && (!p.khususWarga || warga()) && (!p.khususAdmin || tetangga.aku?.admin);
 

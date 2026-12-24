@@ -29,11 +29,11 @@ export function hasilHalaman({ ragam, tambahan }) {
 
 // Tingkat desa mengikuti jumlah rumah warga. Gedung dan lahannya bertambah sendiri.
 export const TINGKAT_DESA = [
-  { nama: 'Dusun', mulai: 0, tampak: 'Tiap 12 rumah, blok baru dibuka dan tersambung jembatan.' },
-  { nama: 'Desa', mulai: 25, tampak: 'Umbul-umbul dipasang di jalan semua blok.' },
-  { nama: 'Desa Maju', mulai: 100, tampak: 'Jalan perumahan diaspal, dan deretan ruko mulai berdiri di seberang laut.' },
-  { nama: 'Kota Kecil', mulai: 300, tampak: 'Gedung bertingkat dan lampu kota.' },
-  { nama: 'Kota', mulai: 1000, tampak: 'Menara tinggi di tengah kota.' },
+  { nama: 'Dusun', mulai: 0, tampak: 'Tiap 12 rumah, blok baru dibuka di tepi Jalan Raya.' },
+  { nama: 'Desa', mulai: 25, tampak: 'Umbul-umbul dipasang di semua blok, dan ruko pertama berdiri di Pusat Kota.' },
+  { nama: 'Desa Maju', mulai: 100, tampak: 'Jalan perumahan diaspal, dan ruko di Pusat Kota bertambah.' },
+  { nama: 'Kota Kecil', mulai: 300, tampak: 'Gedung bertingkat berdiri di Pusat Kota.' },
+  { nama: 'Kota', mulai: 1000, tampak: 'Menara tinggi berdiri di Pusat Kota.' },
 ];
 export const tingkatDesa = (penduduk) => TINGKAT_DESA.findLastIndex((t) => penduduk >= t.mulai);
 
@@ -152,6 +152,7 @@ const NAMA_BLOK = ['Zaitun', 'Kurma', 'Delima', 'Anggur', 'Tin', 'Melati', 'Kena
 export const CERITA_MULAI = '2026-12-21';
 
 export function namaBlok(nomor) {
+  if (nomor === PUSAT_KOTA) return 'Pusat Kota';
   const putaran = Math.floor((nomor - 1) / NAMA_BLOK.length);
   return NAMA_BLOK[(nomor - 1) % NAMA_BLOK.length] + (putaran ? ` ${putaran + 1}` : '');
 }
@@ -160,7 +161,7 @@ export const SALAM_TETANGGA = ['Assalamu’alaikum!', 'Rumahmu bagus!', 'Semanga
 export const SAPAAN_BERTEMU = ['Assalamu’alaikum!', 'Wa’alaikumussalam!', 'Salam kenal, ya!', 'Ayo jalan bareng!', 'Terima kasih!', 'Sampai jumpa!'];
 export const JUMLAH_PETAK = 12; // rumah per blok, sama dengan PETAK_TETANGGA di desa.js
 
-// Bentuk daratan: pulau desa, pulau perumahan, Pulau Taman, dan jembatan di antaranya.
+// Bentuk daratan: pulau desa, daratan kota, Pulau Taman, dan jembatan di antaranya.
 export const JARI_DESA = 34;
 export const SETENGAH_JEMBATAN = 2.8; // setengah lebar jembatan
 export const KAMPUNG = { x: 0, z: 60, jari: 20 };
@@ -193,49 +194,97 @@ export function letakBunga(hari) {
   return Array.from({ length: JUMLAH_BUNGA }, (_, i) => SEMBUNYI[(awal + i * 7) % SEMBUNYI.length]).map(([x, z]) => ({ x: RIMBA.x + x, z: RIMBA.z + z }));
 }
 
-// Blok perumahan tersusun berpetak dan semuanya ada di peta yang sama. Blok 1 adalah KAMPUNG.
-// Blok berikutnya mengitari blok sebelumnya, jadi selalu bersebelahan: 5 blok di putaran pertama, 9 di putaran kedua.
-export const SEL_BLOK = 44; // jarak antarpusat blok
+// Denah kota: satu daratan di selatan desa. Tiap blok berupa petak 37 x 37. Di selatan tiap baris ada Jalan Raya,
+// dan di antara tiap pasang kolom ada jalan raya yang menuju utara dan selatan.
+export const PETAK_KOTA = 37;
+export const LEBAR_RAYA = 10; // aspal 7, trotoar 1,5 di tiap sisi
+export const AWAL_KOTA = 41; // tepi utara daratan kota
+export const JARAK_BARIS = PETAK_KOTA + LEBAR_RAYA;
+export const JARAK_PASANG = 2 * PETAK_KOTA + LEBAR_RAYA;
+export const RAYA_DESA = -23.5; // jalan raya yang menyeberang ke Terminal Desa
+export const rayaX = (i) => RAYA_DESA + i * JARAK_PASANG;
+export const rayaZ = (baris) => AWAL_KOTA + PETAK_KOTA + LEBAR_RAYA / 2 + baris * JARAK_BARIS;
+export const rayaKolom = (kol) => Math.ceil(kol / 2); // jalan utara-selatan yang menempel pada satu kolom
+export const TERMINAL = { x: -23, z: 21.6 };
+
+// Blok berikutnya mengitari blok sebelumnya, jadi selalu bersebelahan. Petak keempat dipakai Pusat Kota, bernomor 0.
+export const PUSAT_KOTA = 0;
+const URUTAN_KOTA = 4;
 export function nomorDiSel(kol, baris) {
   const r = Math.max(Math.abs(kol), baris);
   if (baris < 0) return Infinity;
   if (!r) return 1;
   const awal = r * (2 * r - 1);
-  if (kol === r) return awal + 1 + baris;
-  if (baris === r) return awal + 1 + r + (r - kol);
-  return awal + 1 + 3 * r + (r - baris);
+  const urut = kol === r ? awal + 1 + baris : baris === r ? awal + 1 + r + (r - kol) : awal + 1 + 3 * r + (r - baris);
+  return urut === URUTAN_KOTA ? PUSAT_KOTA : urut > URUTAN_KOTA ? urut - 1 : urut;
 }
+export const tengahSel = (kol, baris) => ({ x: kol % 2 ? 42 * kol - 5 : 42 * kol, z: KAMPUNG.z + baris * JARAK_BARIS });
 export function letakBlok(nomor) {
+  const urut = nomor === PUSAT_KOTA ? URUTAN_KOTA : nomor >= URUTAN_KOTA ? nomor + 1 : nomor;
   let r = 0;
-  while ((r + 1) * (2 * r + 1) < nomor) r += 1;
-  const n = nomor - r * (2 * r - 1) - 1; // urutan di putaran ini, mulai dari 0
+  while ((r + 1) * (2 * r + 1) < urut) r += 1;
+  const n = urut - r * (2 * r - 1) - 1; // urutan di putaran ini, mulai dari 0
   const [kol, baris] = !r ? [0, 0] : n <= r ? [r, n] : n <= 3 * r ? [2 * r - n, r] : [-r, 4 * r - n];
-  return { kol, baris, x: KAMPUNG.x + kol * SEL_BLOK, z: KAMPUNG.z + baris * SEL_BLOK };
+  return { kol, baris, ...tengahSel(kol, baris) };
 }
-// Nomor blok terdekat dari satu titik, tanpa melihat apakah blok itu sudah dibuka.
-export const blokDi = (x, z) => nomorDiSel(Math.round((x - KAMPUNG.x) / SEL_BLOK), Math.max(0, Math.round((z - KAMPUNG.z) / SEL_BLOK)));
+
+// Bagian kota di satu titik. "kol" kosong berarti di jalan utara-selatan nomor "raya".
+function bagianKota(x, z) {
+  const baris = Math.floor((z - AWAL_KOTA) / JARAK_BARIS);
+  const diRaya = z - AWAL_KOTA - baris * JARAK_BARIS >= PETAK_KOTA;
+  const geser = x - RAYA_DESA + LEBAR_RAYA / 2;
+  const raya = Math.floor(geser / JARAK_PASANG);
+  const dx = geser - raya * JARAK_PASANG;
+  return { baris, diRaya, raya, kol: dx < LEBAR_RAYA ? null : dx < LEBAR_RAYA + PETAK_KOTA ? 2 * raya : 2 * raya + 1 };
+}
+// Jalan raya dibuka bersama blok di salah satu sisinya.
+export const rayaBuka = {
+  datar: (kol, baris, jumlah) => nomorDiSel(kol, baris) <= jumlah || nomorDiSel(kol, baris + 1) <= jumlah,
+  tegak: (i, baris, jumlah) => nomorDiSel(2 * i - 1, baris) <= jumlah || nomorDiSel(2 * i, baris) <= jumlah,
+  simpang: (i, baris, jumlah) => rayaBuka.tegak(i, baris, jumlah) || rayaBuka.tegak(i, baris + 1, jumlah),
+};
+function diKota(x, z, jumlah) {
+  if (z < AWAL_KOTA) return false;
+  const { baris, diRaya, raya, kol } = bagianKota(x, z);
+  if (kol === null) return diRaya ? rayaBuka.simpang(raya, baris, jumlah) : rayaBuka.tegak(raya, baris, jumlah);
+  return diRaya ? rayaBuka.datar(kol, baris, jumlah) : nomorDiSel(kol, baris) <= jumlah;
+}
+export const diJalanRaya = (x, z) => {
+  if (z < AWAL_KOTA) return false;
+  const b = bagianKota(x, z);
+  return b.diRaya || b.kol === null;
+};
+// Nomor blok di satu titik. Di jalan raya, yang dipakai blok terdekat yang sudah dibuka.
+export function blokDi(x, z, jumlah = Infinity) {
+  const { baris, raya, kol } = bagianKota(x, z);
+  const b = Math.max(0, baris);
+  const kolom = kol ?? (x < rayaX(raya) ? 2 * raya - 1 : 2 * raya);
+  const lain = kolom % 2 ? kolom + (kolom === 2 * raya - 1 ? 1 : -1) : kolom - (kolom === 2 * raya ? 1 : -1);
+  for (const [k, br] of [[kolom, b], [lain, b], [kolom, b + 1], [lain, b + 1]]) {
+    const n = nomorDiSel(k, br);
+    if (n <= jumlah) return n;
+  }
+  return 1;
+}
 export const diPerumahan = (x, z) => z > 38;
 // Nomor rumah yang berlaku di seluruh desa, mulai dari 0.
 export const nomorRumah = (kampung, petak) => (kampung - 1) * JUMLAH_PETAK + petak;
 
 function diBlok(x, z, tepi, jumlah) {
-  if (z < 38) return false;
-  const kol = Math.round((x - KAMPUNG.x) / SEL_BLOK);
-  const baris = Math.max(0, Math.round((z - KAMPUNG.z) / SEL_BLOK));
-  if (nomorDiSel(kol, baris) > jumlah) return false;
-  const dx = x - KAMPUNG.x - kol * SEL_BLOK;
-  const dz = z - KAMPUNG.z - baris * SEL_BLOK;
-  if (Math.hypot(dx, dz) < KAMPUNG.jari - tepi) return true;
-  const setengah = SETENGAH_JEMBATAN - tepi * 0.4; // jembatan antarblok
-  return (Math.abs(dz - 1.9) < setengah && Math.abs(dx) > 17 && nomorDiSel(kol + Math.sign(dx), baris) <= jumlah)
-    || (Math.abs(dx) < setengah && Math.abs(dz) > 17 && nomorDiSel(kol, baris + Math.sign(dz)) <= jumlah);
+  if (!diKota(x, z, jumlah)) return false;
+  if (tepi <= 0) return true;
+  return diKota(x - tepi, z - tepi, jumlah) && diKota(x + tepi, z - tepi, jumlah) && diKota(x - tepi, z + tepi, jumlah) && diKota(x + tepi, z + tepi, jumlah);
 }
+// Jembatan mobil dari Jalan Raya ke Terminal Desa.
+const SETENGAH_JEMBATAN_RAYA = 3.5;
+const diJembatanRaya = (x, z, tepi) => Math.abs(x - RAYA_DESA) < SETENGAH_JEMBATAN_RAYA - tepi * 0.4 && z > TERMINAL.z && z < 43;
 
 export const diJelajah = (x, z) => Math.hypot(x - JELAJAH.x, z - JELAJAH.z) < JELAJAH.jari;
 export const diJembatanTaman = (x, z) => x > 33 && x < 41.5 && Math.abs(z - TAMAN.z) < SETENGAH_JEMBATAN + 0.1;
 export function diDarat(x, z, tepi = 0, jumlahBlok = 1) {
   return Math.hypot(x, z) < JARI_DESA - tepi
     || diBlok(x, z, tepi, jumlahBlok)
+    || diJembatanRaya(x, z, tepi)
     || (Math.abs(x) < SETENGAH_JEMBATAN - tepi * 0.4 && z > 30 && z < 43)
     || Math.hypot(x - RIMBA.x, z - RIMBA.z) < RIMBA.jari - tepi
     || diJembatanRimba(x, z, tepi)
