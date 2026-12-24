@@ -39,6 +39,7 @@
   <link rel="modulepreload" href="js/usaha.js">
   <link rel="modulepreload" href="js/ui-usaha.js">
   <link rel="modulepreload" href="js/gambar-barang.js">
+  <link rel="modulepreload" href="js/ui-obrolan.js">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -73,6 +74,15 @@
 
   <!-- Analog untuk layar sentuh. Papan ketik memakai tombol panah atau WASD. -->
   <div id="analog" aria-hidden="true"><span></span></div>
+
+  <!-- Obrolan desa. Isinya diatur ui-obrolan.js, tampil kalau server desa menyala. -->
+  <div id="obrolan">
+    <button type="button" id="tombol-obrolan" aria-label="Obrolan desa" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.500h8M8 12.500h5"/></svg>
+      <span id="angka-obrolan" hidden></span>
+    </button>
+    <button type="button" id="cuplikan-obrolan" hidden></button>
+  </div>
 
   <p id="kurir" hidden></p>
 

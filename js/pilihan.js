@@ -270,3 +270,7 @@ export function rapikanRupa(r) {
 }
 // Halaman versi lama hanya mengenal dua jenis tokoh dan lima warna baju.
 export const rupaLama = ({ jenis, baju }) => ({ jenis: JENIS_TOKOH.find((j) => j.id === jenis)?.putri ? 'kerudung' : 'peci', baju: baju % 5 });
+
+// Obrolan desa. Saringannya ada di server/saringan.mjs, aturannya di server/obrolan.mjs.
+export const PANJANG_OBROLAN = 160;
+export const DURASI_DIAM = [{ jam: 1, nama: '1 jam' }, { jam: 24, nama: '1 hari' }, { jam: 168, nama: '7 hari' }];

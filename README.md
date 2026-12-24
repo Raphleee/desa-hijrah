@@ -152,10 +152,19 @@ Batas sekali kirim ada di `js/usaha.js`. Koin yang terlalu banyak membuat Pasar 
 
 - Warga yang sedang online terlihat berjalan dengan nama rumah di atas kepalanya. Ketuk orangnya, atau tekan "Temui" di menu Kegiatan.
 - Tamu bisa melihat, tetapi tidak terlihat dan tidak bisa menyapa. Warga juga bisa memilih "Tidak terlihat" di popup rumahnya.
-- Sapaannya pilihan saja (`SAPAAN_BERTEMU` di `js/pilihan.js`), tanpa ketik bebas.
+- Saat mengetuk orangnya, sapaannya berupa pilihan (`SAPAAN_BERTEMU` di `js/pilihan.js`). Untuk mengetik bebas, pakai Obrolan desa.
 - Gerak tokoh (melambai, duduk, tepuk tangan, lompat) dan sepeda terlihat oleh warga lain. Daftarnya di `js/usaha.js`.
 - Semua warga bisa bertemu, juga yang rumahnya beda blok, asalkan tokohnya berdekatan.
 - Posisi hanya ada di memori server dan hilang sekitar 9 detik setelah warga pergi. Paling banyak 15 warga terdekat yang digambar.
+
+## Obrolan desa
+
+- Tombol balon di kiri bawah. Tamu bisa membaca, hanya warga yang bisa menulis. Pesan juga muncul di atas kepala tokoh yang menulisnya.
+- Kata kasar diganti `***`. Tautan, nomor telepon, dan alamat akun ditutup. Daftar katanya ada di `server/saringan.mjs`. Kata seperti "judi" atau "iblis" dibiarkan, karena bisa dipakai untuk membahas pelajaran.
+- Saringan tidak mungkin sempurna. Karena itu warga bisa melaporkan pesan (tiga laporan membuatnya tersembunyi sampai diperiksa admin) atau menyembunyikan warga tertentu di perangkatnya.
+- Admin bisa menghapus pesan, melarang seseorang menulis (1 jam, 1 hari, 7 hari), dan menutup obrolan sementara. Semuanya dari menu "⋯" dan bagian "Untuk admin" di Obrolan desa.
+- Lima pesan yang disensor dalam 10 menit membuat penulisnya berhenti 10 menit secara otomatis.
+- Isi pesan tidak ditulis ke berkas. Paling banyak 80 pesan, hilang setelah 24 jam atau saat server dimulai ulang. Tidak ada pesan pribadi.
 
 ## Perumahan Warga (server di laptop)
 
@@ -204,6 +213,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/usaha.js` | Aturan profesi, barang, harga, dan lomba blok |
 | `js/ruang.js` | Bagian dalam rumah dan bentuk perabotnya |
 | `js/ui-usaha.js` | Menu kerja, kurir, perabot, bengkel, lapak, lomba, studi kasus, dan gua |
+| `js/ui-obrolan.js` | Obrolan desa |
 | `js/ui.js` | Popup, menu, pemeriksaan JSON, versi daftar |
 | `js/progres.js` | Simpan, baca, dan reset progres |
 | `js/tetangga.js` | Penghubung ke server Perumahan Warga |

@@ -4,6 +4,7 @@ import { buatPertemuan } from './bertemu.js';
 import { nomorHari, tanggalLokal } from './progres.js';
 import { GERAK, bacaTata, tulisTata } from './usaha.js';
 import { KOTAK_ADMIN, buatUiAdmin, tulisHadiah } from './ui-admin.js';
+import { KOTAK_OBROLAN, buatUiObrolan } from './ui-obrolan.js';
 import { KOTAK_LAPAK, PANEL_USAHA, buatUiUsaha } from './ui-usaha.js';
 import {
   AKSESORI, CERITA_MULAI, JENIS_BARANG, JENIS_TOKOH, JUMLAH_PETAK, KOIN_KEGIATAN, KOIN_SAPA, PASAR, RUPA_AWAL, SALAM_TETANGGA, SAPAAN_BERTEMU, TAHAP_RUMAH, TAHAP_WARGA,
@@ -205,7 +206,7 @@ const SALAM_TAMU = [
 const HADIAH = `Kamu mendapat 1 bahan dan ${KOIN_KEGIATAN} koin.`;
 const PANJANG_NAMA = 18; // sama dengan server/saringan.mjs
 const RAK = [['baru', 'Baru'], ['belum', 'Belum ditonton'], ['series', 'Series'], ['lepas', 'Cerita lepas']];
-const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK, ...KOTAK_ADMIN];
+const KOTAK_KETIK = ['nama-rumah', 'kode-pulih', 'isi-saran', ...KOTAK_LAPAK, ...KOTAK_ADMIN, ...KOTAK_OBROLAN];
 const KUNCI_SEPEDA = 'desa-hijrah-sepeda-v1';
 const sedangMengetik = () => KOTAK_KETIK.includes(document.activeElement?.id);
 
@@ -327,7 +328,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       sungguhan: tetangga.jumlahBlok,
       penduduk: pratinjau ?? penduduk(),
     });
-    document.getElementById('jumlah').textContent = warga() ? `${progres.bahan} bahan · ${usaha.koin()} koin` : 'Tamu';
+    document.getElementById('jumlah').textContent = warga() ? `${progres.bahan} bahan · ${usaha.koin()} koin` : 'Lihat rumah';
     document.getElementById('tombol-kegiatan').replaceChildren(
       ...(warga() ? ['Kegiatan ', el('span', { id: 'hitung-kegiatan' }, `${progres.kegiatanSelesai}/3`)] : ['Daftar jadi warga']),
     );
@@ -395,6 +396,11 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       gambar: (id) => { if (modeDaftar || panelAktif === 'admin') gambar(id); },
       segarkan: () => { setTimeout(() => muatKampung(blokTerlihat())); }, // nama, rumah, dan pengumuman mungkin berubah
     },
+  });
+
+  const obrolan = buatUiObrolan({
+    el, tetangga,
+    ui: { kabari, buka: (id) => buka(id), ajakanDaftar: (teks) => ajakanDaftar(teks) },
   });
 
   // Hadiah yang sampai: bahannya masuk ke HP ini, koin dan barangnya sudah ada di gudang server.
@@ -612,6 +618,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     saatDatang: (nama, sudahAda) => { if (!popup.open) kabari(`${sebutNama(nama)} ${sudahAda ? 'sedang ada di' : 'datang ke'} desa.`); },
     saatTersambung: () => muatKampung(),
     saatPeta: () => muatPeta(),
+    saatObrolan: (versi) => obrolan.saatVersi(versi),
+    tersembunyi: (id) => obrolan.tersembunyi(id),
     saatHadiah: (nomor) => { if (nomor > progres.hadiah && !sibuk) muatKampung(blokTerlihat()); },
     saatProyek: () => {
       dunia.aturProyek(tetangga.proyek);
@@ -976,7 +984,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
 
   function bukaRumahku() {
     if (!warga()) {
-      buka('balai');
+      dunia.hentikanTur();
+      dunia.kunjungi('kampung'); // tamu diajak berjalan melihat rumah warga
       return;
     }
     buka('desaku');
@@ -1426,6 +1435,8 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       },
     },
 
+    obrolan: obrolan.panel,
+
     kampung: {
       judul: 'Perumahan Warga',
       isi: () => {
@@ -1438,15 +1449,16 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           ];
         }
         return [
-          el('p', { kelas: 'pengantar' }, 'Di sini warga desa tinggal. Berkunjunglah dan beri salam.'),
+          el('p', { kelas: 'pengantar' }, warga() ? 'Di sini warga desa tinggal. Berkunjunglah dan beri salam.' : 'Tamu boleh melihat semua rumah dan bertamu ke dalamnya. Pilih “Kunjungi”.'),
           warga()
             ? el('p', { kelas: 'tanya' }, `${warga().nama}, ${alamatRumah(warga().kampung, warga().petak)}`)
-            : ajakanDaftar('Mau punya rumah di sini? Mendaftar gratis.'),
+            : null,
           pulang,
+          !warga() && daftarTetangga(), // tamu datang untuk melihat rumah, jadi daftarnya paling atas
           tingkatKini(),
           sedangDiDesa(),
           salamHariIni(),
-          daftarTetangga(),
+          warga() ? daftarTetangga() : ajakanDaftar('Mau punya rumah di sini? Mendaftar gratis.'),
         ];
       },
     },
@@ -1818,7 +1830,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     ['Rumah dan barang', ['desaku', 'rawat', 'tas', 'perabot', 'alat', 'atur']],
     ['Bekerja dan belanja', ['kerja', 'bengkel', 'pasar', 'lomba']],
     ['Belajar', ['cerita', 'masjid', 'gua', 'kebun']],
-    ['Desa dan warga', ['balai', 'kampung', 'admin', 'dukung']],
+    ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'admin', 'dukung']],
   ];
   const bolehTampil = (p) => p && !p.hanya3D && (!p.khususWarga || warga()) && (!p.khususAdmin || tetangga.aku?.admin);
 

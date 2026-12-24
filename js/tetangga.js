@@ -264,6 +264,8 @@ export function buatTetangga(alamat) {
     pamit() {
       if (kunci) minta('POST', 'hadir', { pergi: true }, { keepalive: true }).catch(() => {}); // kalau gagal, server melupakannya sendiri
     },
+    obrolan: (versi) => minta('GET', `obrolan?v=${versi}`),
+    obrolkan: (aksi, isi) => minta('POST', 'obrolan', { aksi, ...isi }),
     ucap: (ke, isi) => minta('POST', 'ucap', { ke, isi }),
 
     async pindah() {

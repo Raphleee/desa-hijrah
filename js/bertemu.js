@@ -7,7 +7,7 @@ const KUNCI = 'desa-hijrah-sembunyi-v1';
 const JEDA_RAMAI = 1500; // milidetik antar kabar saat ada warga lain
 const JEDA_SEPI = 3000;
 
-export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDisapa, saatDatang, saatTersambung, saatProyek, saatHadiah, saatPeta }) {
+export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDisapa, saatDatang, saatTersambung, saatProyek, saatHadiah, saatPeta, saatObrolan, tersembunyi }) {
   let daftar = [];
   let online = 0;
   let jalan = false;
@@ -38,7 +38,7 @@ export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDi
     const dulu = `${online} ${daftar.map((d) => d.id + d.nama).sort()}`;
     daftar = baru;
     online = jumlah;
-    dunia.aturOrang(daftar.map((d) => ({ ...d, ucapan: d.ucapan ? SAPAAN_BERTEMU[d.ucapan.isi] : null })), JEDA_RAMAI / 1000 * 1.2);
+    dunia.aturOrang(daftar.map((d) => ({ ...d, ucapan: d.ucapan ? SAPAAN_BERTEMU[d.ucapan.isi] : tersembunyi(d.id) ? null : d.kata })), JEDA_RAMAI / 1000 * 1.2);
     for (const d of daftar) {
       if (!d.ucapan || ucapanTerakhir.get(d.id) === d.ucapan.nomor) continue;
       ucapanTerakhir.set(d.id, d.ucapan.nomor);
@@ -67,6 +67,7 @@ export function buatPertemuan({ tetangga, dunia, blok, rupa, saatBerubah, saatDi
       if (tetangga.status === 'istirahat') saatTersambung();
       if (hasil.hadiah) saatHadiah(hasil.hadiah);
       if (tetangga.petaBerubah(hasil.peta)) saatPeta();
+      if (hasil.obrolan !== undefined) saatObrolan(hasil.obrolan);
     } catch {
       if (nomor !== putaran) return;
       gagal += 1;

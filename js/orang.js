@@ -53,6 +53,7 @@ export function buatKerumunan(scene, buatLabel, buangLabel, saatKlik, arahKerja)
           o.tunda = gerak;
           if (!gerak) o.badan.aturGerak(null);
         }
+        o.label.tombol.classList.toggle('bicara', Boolean(d.ucapan));
         tulis(o, d.ucapan ? `${d.nama}: “${d.ucapan}”` : d.nama);
         // Nomor jejak yang mundur berarti ia baru masuk lagi.
         const baru = d.nomor < o.nomor ? d.titik.length : Math.min(d.titik.length, d.nomor - o.nomor);
