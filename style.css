@@ -305,6 +305,15 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .kepala-pesan { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .kepala-pesan strong { min-width: 0; overflow-wrap: anywhere; }
 .kepala-pesan button { width: 48px; margin-left: auto; padding: 0; background: none; box-shadow: none; font-size: 1.3rem; }
+.kepala-obrolan .keterangan { margin: 10px 0; }
+.kepala-obrolan h3 { margin: 6px 0 0; }
+.kepala-obrolan .pilih { text-align: center; }
+.kepala-obrolan .pilih .lencana { margin-left: 6px; padding: 2px 8px; color: var(--tinta); }
+#chat-pribadi { width: 100%; margin: 8px 0; text-align: center; }
+.percakapan { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-bottom: 8px; text-align: left; }
+.percakapan > span:first-child { min-width: 0; }
+.percakapan span small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.percakapan > :last-child { flex: none; }
 .menu-pesan { display: grid; gap: 8px; margin-top: 8px; }
 
 /* Pesanan yang sedang diantar. */

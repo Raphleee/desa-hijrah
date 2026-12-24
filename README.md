@@ -162,9 +162,11 @@ Batas sekali kirim ada di `js/usaha.js`. Koin yang terlalu banyak membuat Pasar 
 - Tombol balon di kiri bawah. Tamu bisa membaca, hanya warga yang bisa menulis. Pesan juga muncul di atas kepala tokoh yang menulisnya.
 - Kata kasar diganti `***`. Tautan, nomor telepon, dan alamat akun ditutup. Daftar katanya ada di `server/saringan.mjs`. Kata seperti "judi" atau "iblis" dibiarkan, karena bisa dipakai untuk membahas pelajaran.
 - Saringan tidak mungkin sempurna. Karena itu warga bisa melaporkan pesan (tiga laporan membuatnya tersembunyi sampai diperiksa admin) atau menyembunyikan warga tertentu di perangkatnya.
-- Admin bisa menghapus pesan, melarang seseorang menulis (1 jam, 1 hari, 7 hari), dan menutup obrolan sementara. Semuanya dari menu "⋯" dan bagian "Untuk admin" di Obrolan desa.
+- Admin bisa menghapus pesan, melarang seseorang menulis (1 jam, 1 hari, 7 hari), dan menutup obrolan sementara. Semuanya dari menu "⋯" dan tab "Pantau".
 - Lima pesan yang disensor dalam 10 menit membuat penulisnya berhenti 10 menit secara otomatis.
-- Isi pesan tidak ditulis ke berkas. Paling banyak 80 pesan, hilang setelah 24 jam atau saat server dimulai ulang. Tidak ada pesan pribadi.
+- **Chat pribadi:** ketuk rumah atau tokoh warga, lalu "Chat pribadi". Hanya dikirim ke dua orang yang mengobrol dan admin.
+- **Pantau (khusus admin):** tab "Pantau" di Obrolan desa menampilkan semua chat pribadi, dan yang dilaporkan warga ada di paling atas. Warga diberi tahu di layar chat pribadi bahwa admin bisa membacanya. Jangan hapus tulisan itu selama fitur ini ada.
+- Pesan disimpan 7 hari di `server/data-kampung/obrolan.db`, lalu dihapus. Berkas ini sengaja tidak ikut dicadangkan.
 
 ## Perumahan Warga (server di laptop)
 

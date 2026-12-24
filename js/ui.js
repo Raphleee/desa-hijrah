@@ -1493,6 +1493,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         return [
           el('p', { kelas: 'pengantar' }, profesi ? `Ia seorang ${profesi.toLowerCase()}. Mau bilang apa?` : 'Mau bilang apa?'),
           el('button', { type: 'button', kelas: 'utama lebar', id: 'lambai-saja', klik: () => { setelahTutup = () => dunia.aturGerak('lambai'); popup.close(); } }, 'Lambaikan tangan'),
+          obrolan.tombolPribadi(orangDipilih.id, orangDipilih.nama),
           el('div', { kelas: 'pilihan' }, SAPAAN_BERTEMU.map((teks, i) => el('button', {
             type: 'button',
             kelas: 'pilih',
@@ -1521,6 +1522,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
           el('p', { kelas: 'keterangan' }, alamatRumah(r.kampung, r.petak)),
           el('p', { kelas: 'pengantar' }, `Tetanggamu sudah membangun sampai tahap ${(TAHAP_RUMAH[r.tahap]?.nama ?? 'rumah').toLowerCase()}. Beri salam?`),
           el('button', { type: 'button', kelas: 'utama lebar', id: 'bertamu', klik: () => bertamu(r) }, 'Bertamu ke dalam'),
+          obrolan.tombolPribadi(`${r.kampung}-${r.petak}`, r.nama),
           tombolSalam(r),
         ];
       },
