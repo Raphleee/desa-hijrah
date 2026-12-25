@@ -2,140 +2,47 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#4f7f93">
-  <meta name="description" content="Desa Hijrah, desa 3D dari Quran Bercerita. Satu kebaikan, desa makin bercahaya.">
-  <title>Desa Hijrah · Quran Bercerita</title>
-  <!-- Kartu yang tampil saat link dibagikan. Alamatnya harus lengkap. -->
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Quran Bercerita">
-  <meta property="og:title" content="Desa Hijrah · Quran Bercerita">
-  <meta property="og:description" content="Bangun rumahmu, pilih profesi, dan bertemu warga lain di desa 3D Quran Bercerita. Gratis, langsung dari browser.">
-  <meta property="og:url" content="https://raphleee.github.io/desa-hijrah/">
-  <meta property="og:image" content="https://raphleee.github.io/desa-hijrah/gambar/kartu.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" href="gambar/ikon-192.png">
-  <link rel="apple-touch-icon" href="gambar/ikon-180.png">
-  <link rel="manifest" href="desa.webmanifest">
-  <link rel="stylesheet" href="style.css">
-
-  <!-- Memberi tahu browser di mana letak "three". Versi terkunci: 0.188.0 -->
-  <script type="importmap">
-    { "imports": { "three": "./lib/three.module.js" } }
-  </script>
-  <!-- Muat semua berkas 3D serentak supaya desa lebih cepat tampil. -->
-  <link rel="modulepreload" href="lib/three.module.js">
-  <link rel="modulepreload" href="lib/three.core.js">
-  <link rel="modulepreload" href="lib/MapControls.js">
-  <link rel="modulepreload" href="lib/OrbitControls.js">
-  <link rel="modulepreload" href="js/desa.js">
-  <link rel="modulepreload" href="js/tokoh.js">
-  <link rel="modulepreload" href="js/rupa.js">
-  <link rel="modulepreload" href="js/kendaraan.js">
-  <link rel="modulepreload" href="js/rimba.js">
-  <link rel="modulepreload" href="js/arena.js">
-  <link rel="modulepreload" href="js/ui-arena.js">
-  <link rel="modulepreload" href="js/kota.js">
-  <link rel="modulepreload" href="js/merek.js">
-  <link rel="modulepreload" href="js/orang.js">
-  <link rel="modulepreload" href="js/alam.js">
-  <link rel="modulepreload" href="js/usaha.js">
-  <link rel="modulepreload" href="js/ui-usaha.js">
-  <link rel="modulepreload" href="js/gambar-barang.js">
-  <link rel="modulepreload" href="js/ui-obrolan.js">
-  <script type="module" src="js/main.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Desa Hijrah pindah alamat</title>
+  <style>
+    body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; box-sizing: border-box; background: #0f1f3d; color: #fff6df; font: 1.05rem/1.5 "Segoe UI", Roboto, system-ui, sans-serif; text-align: center; }
+    h1 { margin: 0; font-size: 1.6rem; } p { margin: 0; max-width: 34ch; }
+    button, a { min-height: 48px; padding: 0 22px; border: 0; border-radius: 14px; background: #e0a534; color: #0f1f3d; font: 700 1rem/48px inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+    [hidden] { display: none; }
+  </style>
 </head>
 <body>
-  <canvas id="kanvas" aria-label="Pemandangan desa 3D. Isi yang sama tersedia lewat tombol Versi teks."></canvas>
-  <div id="label"></div>
-
-  <header class="judul">
-    <div>
-      <h1>Desa Hijrah</h1>
-      <p class="merek"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" fill="#0f1f3d"/><circle r="90" fill="none" stroke="#fff6df" stroke-width="6"/><g stroke="#e0a534" stroke-width="7" stroke-linejoin="round"><path d="M0 52C18 34 42 34 62 42L52 2C34-4 14 0 0 16zM0 52C-18 34-42 34-62 42L-52 2C-34-4-14 0 0 16z" fill="#fff6df"/><path d="M-12-8C-60-12-56-66 0-66 56-66 58-8 8-8Q0 6-16 10-8 0-12-8z" fill="#0f1f3d"/></g></svg><span id="nama-channel">Quran Bercerita</span></p>
-      <p id="tagline">Satu kebaikan, desa makin bercahaya.</p>
-    </div>
-    <button type="button" id="tombol-dukung" aria-label="Dukung channel" hidden>
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20.500S3.500 15.500 3.500 9.200A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.600c0 6.300-8.500 11.300-8.500 11.300z" fill="#d43c33"/></svg>
-    </button>
-    <button type="button" id="tombol-mode">Versi teks</button>
-  </header>
-
-  <!-- Tenaga dan Tas. Isinya diatur ui-usaha.js, hanya tampil untuk warga. -->
-  <div id="status" role="group" aria-label="Tenaga dan Tas" hidden>
-    <button type="button" id="tombol-tenaga">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M13.500 2 5 14h6l-1.500 8L19 9.500h-6.500z" fill="#e09a1f"/></svg>
-      <span class="batang-tenaga" aria-hidden="true"><span id="isi-tenaga"></span></span>
-      <span id="angka-tenaga"></span>
-    </button>
-    <button type="button" id="tombol-tas" aria-label="Buka Tas">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8.500 7V5.500a3.500 3.500 0 0 1 7 0V7M5 20V11a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v9zM8.500 20v-5h7v5M10 11h4"/></svg>
-    </button>
-  </div>
-
-  <p class="info-daftar" id="info-daftar" hidden>Tampilan 3D belum didukung di perangkat ini. Semua isi desa tetap tersedia di bawah.</p>
-  <main id="daftar" hidden></main>
-
-  <!-- Analog untuk layar sentuh. Papan ketik memakai tombol panah atau WASD. -->
-  <div id="analog" aria-hidden="true"><span></span></div>
-
-  <!-- Obrolan desa. Isinya diatur ui-obrolan.js, tampil kalau server desa menyala. -->
-  <div id="obrolan">
-    <button type="button" id="tombol-obrolan" aria-label="Obrolan desa" hidden>
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4zM8 9.500h8M8 12.500h5"/></svg>
-      <span id="angka-obrolan" hidden></span>
-    </button>
-    <button type="button" id="cuplikan-obrolan" hidden></button>
-  </div>
-
-  <p id="kurir" hidden></p>
-
-  <!-- Tombol saat berada di dalam rumah. Isinya diatur ui.js. -->
-  <div id="bilah-ruang" role="group" aria-label="Di dalam rumah" hidden></div>
-  <div id="bilah-kerja" role="group" aria-label="Sedang bekerja" hidden></div>
-  <div id="bilah-arena" role="group" aria-label="Sedang bermain" hidden></div>
-  <p id="hasil-kerja" role="status"></p>
-
-  <div class="kontrol" role="group" aria-label="Kontrol kamera dan tokoh">
-    <button type="button" id="tombol-sepeda" aria-pressed="false" aria-label="Naik sepeda" hidden>
-      <svg class="gambar-kuda" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M6.500 4C4.500 7 3.500 10 3.500 13a8.500 8.500 0 0 0 17 0c0-3-1-6-3-9l-3.500 1c1.500 3 2 5 2 8a4 4 0 0 1-8 0c0-3 .5-5 2-8z"/></svg>
-      <svg class="gambar-roda" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.500" cy="16" r="3.800"/><circle cx="18.500" cy="16" r="3.800"/><path d="M5.500 16 9 9h6.500l3 7M9 9l3 7H5.500M12 16l3.500-7M8 6.500h2.500M15.500 9l-.8-3h2.600"/></svg>
-    </button>
-    <button type="button" id="tombol-gaya" aria-label="Tokohku: penampilan dan gerak">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="5" r="2.4"/><path d="M11 9.5V15M11 15l-3 6M11 15l3 6M11 11l-5 2.5M11 11l5-1.5 2.5-5"/></svg>
-    </button>
-    <button type="button" id="tombol-kamera" aria-label="Ganti kamera: dari atas, dari belakang tokoh, atau dari mata tokoh">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5h4l1.6-2.5h6.8L17 7.5h4V19H3z"/><circle cx="12" cy="13" r="3.4"/></svg>
-    </button>
-    <button type="button" id="tombol-dekat" aria-label="Perbesar">+</button>
-    <button type="button" id="tombol-jauh" aria-label="Perkecil">−</button>
-    <button type="button" id="tombol-awal" aria-label="Lihat seluruh desa atau kembali ke tokohmu">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>
-    </button>
-  </div>
-
-  <nav class="bilah" aria-label="Menu utama">
-    <button type="button" id="tombol-desaku" class="hitungan"><span class="ikon-bahan" aria-hidden="true"></span><span id="jumlah">0 bahan</span></button>
-    <button type="button" id="tombol-kegiatan" class="utama">Kegiatan <span id="hitung-kegiatan">0/3</span></button>
-  </nav>
-
-  <dialog id="popup" aria-labelledby="judul-popup">
-    <div class="kotak">
-      <div class="kepala">
-        <h2 id="judul-popup"></h2>
-        <button type="button" id="tutup" aria-label="Tutup">×</button>
-      </div>
-      <div id="isi-popup" tabindex="-1" autofocus></div>
-    </div>
-  </dialog>
-
-  <p id="toast" role="status"></p>
-  <div id="memuat">
-    <div class="merek-muat"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" fill="#0f1f3d"/><circle r="90" fill="none" stroke="#fff6df" stroke-width="6"/><g stroke="#e0a534" stroke-width="7" stroke-linejoin="round"><path d="M0 52C18 34 42 34 62 42L52 2C34-4 14 0 0 16zM0 52C-18 34-42 34-62 42L-52 2C-34-4-14 0 0 16z" fill="#fff6df"/><path d="M-12-8C-60-12-56-66 0-66 56-66 58-8 8-8Q0 6-16 10-8 0-12-8z" fill="#0f1f3d"/></g></svg><strong>Quran Bercerita</strong></div>
-    <p>Menyiapkan Desa Hijrah…</p>
-  </div>
-  <noscript><p class="info-daftar">Aktifkan JavaScript di browser untuk membuka desa.</p></noscript>
+  <h1>Desa Hijrah pindah alamat</h1>
+  <p id="kabar">Rumah dan barangmu sedang dipindahkan…</p>
+  <button type="button" id="lagi" hidden>Coba lagi</button>
+  <noscript><p>Aktifkan JavaScript supaya rumahmu bisa dipindahkan.</p></noscript>
+  <script>
+    const SERVER = 'https://desa-hijrah.tail5fa1fb.ts.net/';
+    const BARU = 'https://quranbercerita.github.io/desa-hijrah/';
+    const kabar = document.getElementById('kabar');
+    const lagi = document.getElementById('lagi');
+    // Yang mudah dimuat ulang tidak perlu ikut dibawa.
+    const TINGGAL = ['desa-hijrah-video-v1', 'desa-hijrah-obrolan-v1'];
+    async function pindah() {
+      lagi.hidden = true;
+      const isi = {};
+      try {
+        for (const k of Object.keys(localStorage)) if (/^desa-hijrah-[a-z-]+-v1$/.test(k) && !TINGGAL.includes(k)) isi[k] = localStorage.getItem(k);
+      } catch { /* penyimpanan diblokir: tidak ada yang perlu dibawa */ }
+      if (!Object.keys(isi).length) return location.replace(BARU);
+      kabar.textContent = 'Rumah dan barangmu sedang dipindahkan…';
+      try {
+        const r = await fetch(SERVER + 'api/pindahan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isi }), signal: AbortSignal.timeout(15000) });
+        if (!r.ok) throw new Error(r.status);
+        location.replace(BARU + '#pindah=' + (await r.json()).tiket);
+      } catch {
+        kabar.textContent = 'Server desa sedang istirahat. Rumahmu aman di sini. Coba lagi nanti supaya semuanya ikut pindah.';
+        lagi.hidden = false;
+      }
+    }
+    lagi.addEventListener('click', pindah);
+    pindah();
+  </script>
 </body>
 </html>
