@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { PETAK_KOTA, PUSAT_KOTA, letakBlok, tingkatDesa } from './pilihan.js';
 import { satukanWarna } from './rupa.js';
+import { WARNA_MEREK } from './merek.js';
 
 const PENUH = 1000; // jumlah warga saat semua kapling terisi
 const PALING_SEDIKIT = 4;
@@ -43,7 +44,10 @@ const DARI_JALAN = [5.6, 10.2, 14.8];
 const petak = (arahX, barisZ, tinggi) => barisZ.flatMap((z) => DARI_JALAN.map((x) => ({ x: X + arahX * x, z: Z + z, tinggi })));
 const UTARA = [-4, -8.8, -13.6];
 const SELATAN = [6.9, 11.4, 15.9];
+// Studio channel menempati dua kapling di tepi jalan, dan berdiri sejak kota masih sepi.
+const STUDIO = { x: X - 12.5, z: Z - 4.6 };
 const KAPLING = [...petak(1, UTARA, 1), ...petak(-1, UTARA, 0), ...petak(1, SELATAN, 2)]
+  .filter((k) => Math.hypot(k.x - STUDIO.x, k.z - STUDIO.z) > 3.5)
   .map((k, i) => ({ ...k, acak: (i * 7 + 3) % 11, jauh: Math.abs(k.x - X) + Math.abs(k.z - Z - JALAN_TENGAH) }))
   .sort((a, b) => a.jauh - b.jauh);
 
@@ -68,20 +72,44 @@ const BANGKU = [[-9.6, 6.4], [-6.6, 11.6], [-6.6, 16]].map(([x, z]) => ({ x: X +
 export const TEMPAT_KOTA = {
   kota: { ...PAPAN, jari: 1.6, tinggi: 3.4 },
   musala0: { ...MASJID, jari: 3.2, tinggi: 6.2 },
+  studio: { ...STUDIO, jari: 3.4, tinggi: 7.6 },
 };
 export const PINTU_KOTA = {
   kota: { x: PAPAN.x + 1.8, z: PAPAN.z + 1.4 },
   musala0: { x: MASJID.x + 4.6, z: MASJID.z },
+  studio: { x: STUDIO.x, z: STUDIO.z + 3.4 },
 };
 const bundar = (x, z, jari) => ({ x, z, jari });
 export const RINTANGAN_KOTA = [
   ...KAPLING.map((k) => bundar(k.x, k.z, 1.75)), ...LAMPU.map((l) => bundar(l.x, l.z, 0.15)), ...BANGKU.map((b) => bundar(b.x, b.z, 0.5)),
   bundar(MASJID.x, MASJID.z, 3), bundar(MANCUR.x, MANCUR.z, MANCUR.jari), bundar(PAPAN.x, PAPAN.z, 0.9),
+  ...[-2, 0, 2].map((x) => bundar(STUDIO.x + x, STUDIO.z, 2.1)),
 ];
-export const TINGGI_KOTA = [...KAPLING.map((k) => bundar(k.x, k.z, 1.9)), bundar(MASJID.x, MASJID.z, 2.6)];
+export const TINGGI_KOTA = [...KAPLING.map((k) => bundar(k.x, k.z, 1.9)), bundar(MASJID.x, MASJID.z, 2.6), ...[-2, 2].map((x) => bundar(STUDIO.x + x, STUDIO.z, 2.4))];
+
+// Studio Quran Bercerita: gedung berkaca dengan papan besar di atapnya.
+function studio(p, kaca, kotakAlat, tabungAlat) {
+  p.di(STUDIO.x, STUDIO.z);
+  kaca.di(STUDIO.x, STUDIO.z);
+  p.tambah(kotakAlat(8, 0.16, 4.2), '#c9c3b4', 0, 0, 0);
+  p.tambah(kotakAlat(7.6, 3, 3.6), WARNA_MEREK.krem, 0, 0.1, 0);
+  p.tambah(kotakAlat(7.9, 0.3, 3.9), WARNA_MEREK.biru, 0, 3.1, 0);
+  p.tambah(kotakAlat(7.96, 0.08, 3.96), WARNA_MEREK.emas, 0, 3.05, 0);
+  for (const x of [-2.65, 2.65]) {
+    p.tambah(kotakAlat(1.9, 1.7, 0.1), WARNA_MEREK.biru, x, 0.75, 1.8);
+    kaca.tambah(kotakAlat(1.7, 1.5, 0.12), '#ffe39c', x, 0.85, 1.82);
+  }
+  p.tambah(kotakAlat(2, 2.2, 0.1), WARNA_MEREK.biru, 0, 0.1, 1.8);
+  kaca.tambah(kotakAlat(1.6, 1.9, 0.12), '#ffe39c', 0, 0.16, 1.82);
+  p.tambah(kotakAlat(0.08, 1.9, 0.14), WARNA_MEREK.biru, 0, 0.16, 1.82);
+  p.tambah(kotakAlat(2.8, 0.14, 1), WARNA_MEREK.emas, 0, 2.4, 2.2);
+  for (const x of [-2.4, 0, 2.4]) p.tambah(tabungAlat(0.09, 0.09, 1.2, 6), '#3d4a52', x, 3.3, -0.4);
+  p.tambah(kotakAlat(7.1, 3.7, 0.16), WARNA_MEREK.emas, 0, 3.8, 0);
+}
+const PAPAN_STUDIO = { jenis: 'besar', lebar: 6.9, y: 5.65 };
 
 export function buatKota(alat) {
-  const { Perakit, bahanWarna, bahanKaca, bahanSinar, bentukSinar, tiangLampu, musala, airMancur, WARNA } = alat;
+  const { Perakit, bahanWarna, bahanKaca, bahanSinar, bentukSinar, tiangLampu, musala, airMancur, WARNA, merek } = alat;
   const grup = new THREE.Group();
   const boneka = new THREE.Object3D();
   const kembar = (bagian) => {
@@ -116,6 +144,8 @@ export function buatKota(alat) {
   p.tambah(kotakAlat(1.9, 1.05, 0.14), WARNA.toska, PAPAN.x, 0.8, PAPAN.z);
   for (const [x, t] of [[-0.55, 0.4], [-0.15, 0.7], [0.25, 0.5], [0.62, 0.62]]) p.tambah(kotakAlat(0.28, t, 0.05), WARNA.krem, PAPAN.x + x, 0.92, PAPAN.z + 0.09);
   musala(p, kaca, MASJID.x, MASJID.z, Math.PI / 2, 1.25);
+  studio(p, kaca, kotakAlat, alat.tabung);
+  grup.add(new THREE.Mesh(merek.papan(merek.duaMuka(PAPAN_STUDIO), STUDIO), merek.bahan));
   grup.add(new THREE.Mesh(p.bentuk(), bahanWarna), new THREE.Mesh(kaca.bentuk(), bahanKaca));
   const sinar = new THREE.Mesh(bentukSinar(LAMPU), bahanSinar);
   sinar.position.y = 0.16;

@@ -123,6 +123,12 @@ Satu blok berisi 12 lahan. Kalau semua terisi, blok berikutnya dibuka otomatis. 
 
 Semua blok ada di satu daratan dan tersambung Jalan Raya. Jadi warga nomor 14 bisa berjalan ke rumah warga nomor 12, dan warga beda blok saling terlihat. Tiap blok punya taman sendiri di samping jalan: air mancur, lapangan bola, musala, atau kolam ikan (bergantian). Jalan utama blok selalu kosong dan tembus ke Jalan Raya.
 
+### Tanda pengenal channel
+
+- Nama dan logo channel tampil di layar utama, layar muat, gerbang desa, gapura tiap blok, halte, badan bis, papan Rumah Cerita, dan Studio Quran Bercerita di Pusat Kota.
+- Tulisannya diambil dari `namaChannel`, `sloganChannel`, dan `linkChannel` di `data/konfigurasi.json`. Logonya digambar di `js/merek.js`.
+- Papan selalu tegak dan tinggi, tidak pernah di lantai atau benda yang diinjak, dan tidak dipasang di masjid.
+
 ### Jalan Raya dan Bis Kota
 
 - Jalan Raya memisahkan tiap baris blok dan tiap pasang kolom blok. Di persimpangannya ada lampu lalu lintas. Mobil, angkot, dan bis berhenti saat merah dan memberi jalan kepada tokoh.
@@ -228,6 +234,7 @@ Server menyala sendiri setelah masuk ke Windows, lewat pintasan "Perumahan Warga
 | `js/desa.js` | Bangunan, tanaman, lentera |
 | `js/blok.js` | Tanah semua blok, serta rumah dan taman blok ke-2 dan seterusnya |
 | `js/jalan-raya.js` | Jalan Raya, lampu lalu lintas, halte, dan kendaraan |
+| `js/merek.js` | Logo dan papan nama channel |
 | `js/rute.js` | Letak halte dan jalur Bis Kota |
 | `js/tokoh.js` | Tokoh yang berjalan dan pencarian jalan |
 | `js/kendaraan.js` | Bentuk dan laju sepeda, skuter, dan kuda |

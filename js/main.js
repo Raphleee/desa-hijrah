@@ -48,6 +48,7 @@ const SUDUT = {
   tokoh: { arah: 0.42, tinggi: 1.2, jarak: 7, y: 0.95 },
   kampung: { arah: 0.42, tinggi: 1.12, jarak: 14, y: 1.4 },
   kota: { arah: 0.42, tinggi: 1.05, jarak: 26, y: 2 },
+  studio: { arah: 0.2, tinggi: 1.22, jarak: 16, y: 3.4 },
   halte: { arah: 0.42, tinggi: 1.1, jarak: 14, y: 1.2 },
   musala: { arah: 0.42, tinggi: 1.1, jarak: 15, y: 1.8 },
   warga: { arah: 0.42, tinggi: 1.12, jarak: 13, y: 1.4 },
@@ -215,7 +216,7 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
       }
     }
     // Halte dan musala cukup ditandai saat sudah dekat.
-    for (const [id, teks] of [[halteDi(halteDekat({ x, z }, jumlahBlok)).id, 'Halte bis'], [`musala${blokSini}`, blokSini === PUSAT_KOTA ? 'Masjid Kota' : 'Musala']]) {
+    for (const [id, teks] of [[halteDi(halteDekat({ x, z }, jumlahBlok)).id, 'Halte bis'], [`musala${blokSini}`, blokSini === PUSAT_KOTA ? 'Masjid Kota' : 'Musala'], ...(blokSini === PUSAT_KOTA ? [['studio', 'Studio Quran Bercerita']] : [])]) {
       const k = desa.tempat[id];
       if (k && Math.hypot(k.x - x, k.z - z) < 26) blokLain.unshift({ id, teks });
     }
@@ -1449,6 +1450,10 @@ async function buatDunia(kanvas, wadahLabel, saatSampai, saatMajuTugas, saatAnta
     },
     mulai() { renderer.setAnimationLoop(bingkai); },
     berhenti() { renderer.setAnimationLoop(null); },
+    aturMerek(isi) {
+      desa.merek.gambar(isi);
+      mintaGambar();
+    },
   };
 }
 
@@ -1474,6 +1479,8 @@ async function mulai() {
     }),
   ]);
 
+  const { namaChannel, sloganChannel, linkChannel } = data.konfigurasi;
+  dunia?.aturMerek({ nama: namaChannel, slogan: sloganChannel, akun: /@[\w.-]+/.exec(linkChannel ?? '')?.[0] });
   dunia?.aturCahaya(progres.cahaya);
   dunia?.aturRupa(progres.rupa);
   const tetangga = buatTetangga(data.konfigurasi.alamatServer ?? '');

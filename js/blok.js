@@ -83,7 +83,7 @@ export function buatBlok(alat) {
   const { Perakit, kotak, tabung, bahanWarna, WARNA, dasar, isiJalan, gapura, tamanAwal, pohon, umbul, aspal } = alat;
   const grup = new THREE.Group();
   const boneka = new THREE.Object3D();
-  const { bahanKaca } = alat;
+  const { bahanKaca, merek, papanGapura } = alat;
 
   function kembar(bentuk, bahan, maks) {
     const m = new THREE.InstancedMesh(bentuk, bahan, maks);
@@ -126,6 +126,8 @@ export function buatBlok(alat) {
   });
   // Gapura utara untuk blok yang sisi utaranya juga menghadap Jalan Raya.
   const gapuraUtara = cetak((a, b) => gapura(a, b, 42.6)).map((p, i) => kembar(p.bentuk(), i ? bahanKaca : bahanWarna, MAKS_BLOK_RINCI));
+  // Nama channel di atas gapura.
+  const [merekSelatan, merekUtara] = ['selatan', 'utara'].map((sisi) => kembar(merek.papan(papanGapura(sisi), { x: -KAMPUNG.x, z: -KAMPUNG.z }), merek.bahan, MAKS_BLOK_RINCI));
   // Bulatan cahaya di bawah lampu jalan. Terang tidaknya diatur desa.js menurut jam.
   const sinar = kembar(alat.bentukSinar(), alat.bahanSinar, MAKS_BLOK_RINCI);
   const meshUmbul = kembar(cetak(umbul)[0].bentuk(), bahanWarna, MAKS_BLOK_RINCI);
@@ -159,7 +161,7 @@ export function buatBlok(alat) {
         sekitar.push({ nomor, ...letakBlok(nomor), rinci: Math.max(Math.abs(kol - c.kol), Math.abs(baris - c.baris)) <= 1 });
       }
     }
-    const semua = [tanah, pantai, meshDasar, air, meshUmbul, meshAspal, sinar, ...gapuraUtara, ...hiasan.flat()];
+    const semua = [tanah, pantai, meshDasar, air, meshUmbul, meshAspal, sinar, merekSelatan, merekUtara, ...gapuraUtara, ...hiasan.flat()];
     for (const m of semua) m.count = 0;
     for (const b of sekitar) {
       tanah.setColorAt(tanah.count, warna.set(WARNA_TANAH[b.nomor % WARNA_TANAH.length]));
@@ -172,8 +174,8 @@ export function buatBlok(alat) {
       if (tingkat >= 2) taruh(meshAspal, b.x, b.z);
       if (b.nomor === 1) continue; // rumah dan taman Blok 1 digambar di desa.js
       taruh(meshDasar, b.x, b.z);
-      if (b.rinci && b.baris > 0) for (const m of gapuraUtara) taruh(m, b.x, b.z);
-      if (b.rinci) for (const m of hiasan[ragamTaman(b.nomor)]) taruh(m, b.x, b.z);
+      if (b.rinci && b.baris > 0) for (const m of [...gapuraUtara, merekUtara]) taruh(m, b.x, b.z);
+      if (b.rinci) for (const m of [...hiasan[ragamTaman(b.nomor)], merekSelatan]) taruh(m, b.x, b.z);
     }
     selesai(semua);
   }

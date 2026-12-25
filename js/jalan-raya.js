@@ -7,6 +7,7 @@ import {
 } from './pilihan.js';
 import { HALTE_DESA, halteDi, lampuKini, ujungUtara } from './rute.js';
 import { satukanWarna } from './rupa.js';
+import { WARNA_MEREK } from './merek.js';
 
 const ASPAL = '#555c64';
 const TROTOAR = '#c9c3b4';
@@ -33,10 +34,18 @@ const empatRoda = (x, z, jari) => [-x, x].flatMap((a) => [-z, z].map((b) => roda
 const JENDELA = '#a9d6e2';
 const LAMPU_DEPAN = '#ffe9a8';
 const LAMPU_BELAKANG = '#ff6a55';
+// Nama channel di kedua sisi bis dan di papan atapnya, supaya terbaca juga dari kamera atas. Di belakang ada logonya.
+const PAPAN_BIS = [
+  ...[-1, 1].flatMap((s) => [
+    { lebar: 2.9, x: s * 0.985, y: 0.98, putar: (s * Math.PI) / 2 },
+    { lebar: 4.8, x: s * 0.42, y: 2.6, putar: (s * Math.PI) / 2, rebah: 0.75 },
+  ]),
+  { jenis: 'bundar', lebar: 0.95, y: 1.5, z: -2.93, putar: Math.PI },
+];
 // Badan berwarna putih diwarnai per kendaraan. "kaca" ikut menyala saat malam.
 const KENDARAAN_JALAN = {
   bis: {
-    panjang: 5.8, laju: 6.5, warna: ['#2f8580'],
+    panjang: 5.8, laju: 6.5, warna: ['#1f3f73'],
     badan: [
       [balok(1.9, 1.65, 5.8, 0, 0.42), '#ffffff'], [balok(1.94, 0.3, 5.84, 0, 0.7), '#f6d27a'], [balok(1.7, 0.16, 5.3, 0, 2.07), '#e9e3d2'],
       [balok(1, 0.24, 1.2, 0, 2.2, -0.8), '#cfd6d8'], ...empatRoda(0.86, 1.85, 0.38),
@@ -84,7 +93,7 @@ export function lenganRaya(i, b, arah, jumlah) {
   return { panjang: PETAK_KOTA * 2, tujuan: [arah === 0 ? i + 1 : i - 1, b] };
 }
 
-function buatLaluLintas(bahan, bahanKaca) {
+function buatLaluLintas(bahan, bahanKaca, merek) {
   const grup = new THREE.Group();
   const boneka = new THREE.Object3D();
   const jumlahJenis = Object.fromEntries(Object.keys(KENDARAAN_JALAN).map((j) => [j, URUTAN.filter((u) => u === j).length]));
@@ -95,6 +104,13 @@ function buatLaluLintas(bahan, bahanKaca) {
     grup.add(m);
     return m;
   })]));
+  if (merek) {
+    const m = new THREE.InstancedMesh(merek.papan(PAPAN_BIS), merek.bahan, jumlahJenis.bis);
+    m.frustumCulled = false;
+    m.count = 0;
+    grup.add(m);
+    mesh.bis.push(m);
+  }
   const warna = new THREE.Color();
   const nomorJenis = {};
   const semua = URUTAN.map((jenis) => {
@@ -297,8 +313,9 @@ function halte(p, kaca, { kotak, tabung }) {
   p.tambah(kotak(2.2, 0.1, 0.42), '#c48d57', 0, 0.5, -0.25);
   p.tambah(kotak(2.9, 0.9, 0.05), '#a9d6e2', 0, 0.95, -0.48);
   for (const x of [-0.8, 0.8]) p.tambah(kotak(0.1, 0.45, 0.36), TIANG, x, 0.1, -0.25);
-  kaca.tambah(kotak(1.7, 0.34, 0.08), '#ffd98a', 0, 2.44, 0.76);
+  p.tambah(kotak(3.1, 0.54, 0.12), WARNA_MEREK.emas, 0, 2.42, 0.5);
 }
+const papanHalte = (merek) => merek.duaMuka({ lebar: 3, y: 2.69, z: 0.5 });
 
 // Jembatan mobil dan Terminal Desa. Digambar bersama bangunan desa.
 export function terminalDesa(p, kaca, alat) {
@@ -321,6 +338,7 @@ export function terminalDesa(p, kaca, alat) {
   p.di(h.x, h.z, h.hadap);
   kaca.di(h.x, h.z, h.hadap);
   halte(p, kaca, alat);
+  return alat.merek.papan(papanHalte(alat.merek), { x: h.x, z: h.z, putar: h.hadap });
 }
 
 const bundar = (x, z, jari) => ({ x, z, jari });
@@ -334,7 +352,7 @@ export const RINTANGAN_TERMINAL = [
 ];
 
 export function buatJalanRaya(alat) {
-  const { Perakit, kotak, tabung, bahanWarna, bahanKaca, bahanSinar, bentukSinar, tiangLampu } = alat;
+  const { Perakit, kotak, tabung, bahanWarna, bahanKaca, bahanSinar, bentukSinar, tiangLampu, merek } = alat;
   const grup = new THREE.Group();
   const boneka = new THREE.Object3D();
   function kembar(bentuk, bahan, maks) {
@@ -404,15 +422,16 @@ export function buatJalanRaya(alat) {
     return p.bentuk();
   })(), bahanWarna, MAKS_SIMPANG);
   const lampuSimpang = kembar(new THREE.IcosahedronGeometry(0.18, 1), new THREE.MeshBasicMaterial(), MAKS_SIMPANG * 12);
-  const meshHalte = pasang((p, kaca) => halte(p, kaca, alat), MAKS_HALTE);
+  const meshHalte = [...pasang((p, kaca) => halte(p, kaca, alat), MAKS_HALTE), kembar(merek.papan(papanHalte(merek)), merek.bahan, MAKS_HALTE)];
   const semuaMesh = [...datar, ...tegak, sinarDatar, sinarTegak, simpang, tiang, lampuSimpang, ...meshHalte];
 
-  const laluLintas = buatLaluLintas(bahanWarna, bahanKaca);
+  const laluLintas = buatLaluLintas(bahanWarna, bahanKaca, merek);
   grup.add(laluLintas.grup);
 
   // Bis yang ditumpangi tokoh.
   const bis = new THREE.Group();
-  bis.add(new THREE.Mesh(satukanWarna(KENDARAAN_JALAN.bis.badan.map(([g, w]) => [g.clone(), w === '#ffffff' ? '#d1604a' : w])), bahanWarna), new THREE.Mesh(satukanWarna(KENDARAAN_JALAN.bis.kaca.map(([g, w]) => [g.clone(), w])), bahanKaca));
+  bis.add(new THREE.Mesh(satukanWarna(KENDARAAN_JALAN.bis.badan.map(([g, w]) => [g.clone(), w === '#ffffff' ? KENDARAAN_JALAN.bis.warna[0] : w])), bahanWarna), new THREE.Mesh(satukanWarna(KENDARAAN_JALAN.bis.kaca.map(([g, w]) => [g.clone(), w])), bahanKaca));
+  bis.add(new THREE.Mesh(merek.papan(PAPAN_BIS), merek.bahan));
   bis.visible = false;
   grup.add(bis);
 

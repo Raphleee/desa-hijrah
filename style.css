@@ -108,6 +108,10 @@ button:disabled { background: #e6dcc4; color: var(--tinta-lembut); cursor: defau
 .judul h1 { margin: 0; font-size: 1.7rem; line-height: 1.1; letter-spacing: -0.01em; }
 .judul p { margin: 4px 0 0; font-size: 0.95rem; line-height: 1.35; }
 .judul button { pointer-events: auto; flex: none; }
+.judul .merek { display: flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.merek svg { flex: none; width: 24px; height: 24px; }
+/* Di HP nama channel lebih penting daripada slogan, supaya judulnya tetap dua baris. */
+@media (max-width: 799px) { body:not(.mode-daftar) #tagline { display: none; } }
 
 .kontrol {
   position: fixed;
@@ -570,12 +574,17 @@ progress::-moz-progress-bar { background: var(--toska); border-radius: 7px; }
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
-  margin: 0;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
   color: #fffaf0;
   font-size: 1.1rem;
   pointer-events: none;
 }
+
+#memuat p { margin: 0; }
+.merek-muat { display: grid; justify-items: center; gap: 12px; font-size: 1.7rem; }
+.merek-muat svg { width: 112px; height: 112px; }
 
 /* ---------- Versi daftar ---------- */
 

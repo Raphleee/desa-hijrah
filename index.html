@@ -9,7 +9,7 @@
   <!-- Kartu yang tampil saat link dibagikan. Alamatnya harus lengkap. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Quran Bercerita">
-  <meta property="og:title" content="Desa Hijrah">
+  <meta property="og:title" content="Desa Hijrah · Quran Bercerita">
   <meta property="og:description" content="Bangun rumahmu, pilih profesi, dan bertemu warga lain di desa 3D Quran Bercerita. Gratis, langsung dari browser.">
   <meta property="og:url" content="https://raphleee.github.io/desa-hijrah/">
   <meta property="og:image" content="https://raphleee.github.io/desa-hijrah/gambar/kartu.jpg">
@@ -38,6 +38,7 @@
   <link rel="modulepreload" href="js/arena.js">
   <link rel="modulepreload" href="js/ui-arena.js">
   <link rel="modulepreload" href="js/kota.js">
+  <link rel="modulepreload" href="js/merek.js">
   <link rel="modulepreload" href="js/orang.js">
   <link rel="modulepreload" href="js/alam.js">
   <link rel="modulepreload" href="js/usaha.js">
@@ -53,6 +54,7 @@
   <header class="judul">
     <div>
       <h1>Desa Hijrah</h1>
+      <p class="merek"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" fill="#0f1f3d"/><circle r="90" fill="none" stroke="#fff6df" stroke-width="6"/><g stroke="#e0a534" stroke-width="7" stroke-linejoin="round"><path d="M0 52C18 34 42 34 62 42L52 2C34-4 14 0 0 16zM0 52C-18 34-42 34-62 42L-52 2C-34-4-14 0 0 16z" fill="#fff6df"/><path d="M-12-8C-60-12-56-66 0-66 56-66 58-8 8-8Q0 6-16 10-8 0-12-8z" fill="#0f1f3d"/></g></svg><span id="nama-channel">Quran Bercerita</span></p>
       <p id="tagline">Satu kebaikan, desa makin bercahaya.</p>
     </div>
     <button type="button" id="tombol-dukung" aria-label="Dukung channel" hidden>
@@ -130,7 +132,10 @@
   </dialog>
 
   <p id="toast" role="status"></p>
-  <p id="memuat">Menyiapkan desa…</p>
+  <div id="memuat">
+    <div class="merek-muat"><svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="100" fill="#0f1f3d"/><circle r="90" fill="none" stroke="#fff6df" stroke-width="6"/><g stroke="#e0a534" stroke-width="7" stroke-linejoin="round"><path d="M0 52C18 34 42 34 62 42L52 2C34-4 14 0 0 16zM0 52C-18 34-42 34-62 42L-52 2C-34-4-14 0 0 16z" fill="#fff6df"/><path d="M-12-8C-60-12-56-66 0-66 56-66 58-8 8-8Q0 6-16 10-8 0-12-8z" fill="#0f1f3d"/></g></svg><strong>Quran Bercerita</strong></div>
+    <p>Menyiapkan Desa Hijrah…</p>
+  </div>
   <noscript><p class="info-daftar">Aktifkan JavaScript di browser untuk membuka desa.</p></noscript>
 </body>
 </html>

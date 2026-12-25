@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { LETAK_MUSALA, MAKS_BLOK_RINCI, adaMusala, buatBlok } from './blok.js';
 import { RINTANGAN_TERMINAL, buatJalanRaya, terminalDesa } from './jalan-raya.js';
+import { WARNA_MEREK, buatMerek } from './merek.js';
 import { PINTU_KOTA, RINTANGAN_KOTA, TEMPAT_KOTA, TINGGI_KOTA, buatKota } from './kota.js';
 import {
   JARI_DESA as JARI_PULAU, JELAJAH, JUMLAH_PETAK, KAMPUNG, LETAK_EMBER, LETAK_KAMBING, PASAR, PUSAT_KOTA, RAYA_DESA, RIMBA, SETENGAH_JEMBATAN, TAMAN, TERMINAL, WARNA_ATAP,
@@ -284,8 +285,12 @@ function gapura(p, kaca, z) {
   }
   p.tambah(kotak(7, 0.5, 0.45), WARNA.krem, 0, 3, z);
   p.tambah(kotak(7.2, 0.12, 0.6), WARNA.emas, 0, 3.5, z);
+  p.tambah(kotak(5.12, 0.86, 0.14), WARNA_MEREK.emas, 0, 3.6, z);
   for (let i = -3; i <= 3; i++) p.tambah(new THREE.OctahedronGeometry(0.16).scale(1, 1.3, 0.5), WARNA.toska, i * 0.88, 3.26, z + 0.24);
 }
+
+// Papan nama channel di atas gapura. Bingkainya digambar bersama gapuranya.
+const papanGapura = (merek, z) => merek.duaMuka({ lebar: 5, y: 4.02, z }, 0.09);
 
 function perumahanRamai(p, kaca) {
   p.di(0, 0);
@@ -458,11 +463,11 @@ function rumahCerita(p, kaca) {
     kaca.tambah(kotak(0.85, 0.85, 0.12), WARNA.nyala, px, 1.2, 1.03);
   }
 
-  // Papan dengan tanda putar, penanda tempat menonton cerita.
-  for (const px of [-3.1, -1.9]) p.tambah(kotak(0.12, 1.5, 0.12), WARNA.kayuTua, px, 0, 3.1);
-  p.tambah(kotak(1.9, 1.25, 0.16), WARNA.bata, -2.5, 1.1, 3.1);
-  p.tambah(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 3), '#fff7e4', -2.55, 1.72, 3.2, { rx: Math.PI / 2, ry: Math.PI / 2 });
+  // Papan channel, penanda tempat menonton cerita.
+  for (const px of [-3.3, -1.7]) p.tambah(kotak(0.12, 1.5, 0.12), WARNA.kayuTua, px, 0, 3.1);
+  p.tambah(kotak(2.72, 1.42, 0.14), WARNA_MEREK.emas, -2.5, 1.1, 3.1);
 }
+const PAPAN_CERITA = { jenis: 'besar', lebar: 2.6, x: -2.5, y: 1.81, z: 3.1 };
 
 function gerbang(p, kaca) {
   p.di(KAVLING.gerbang.x, KAVLING.gerbang.z);
@@ -480,7 +485,10 @@ function gerbang(p, kaca) {
   p.tambah(tabung(0.6, 0.65, 0.2, 10), WARNA.emas, 0, 4.8, 0);
   p.tambah(kubah(0.58, 0.8), WARNA.toska, 0, 5, 0);
   p.tambah(tabung(0.03, 0.06, 0.5, 5), WARNA.emas, 0, 5.75, 0);
+  for (const s of [-1, 1]) p.tambah(kotak(6.12, 1.06, 0.12), WARNA_MEREK.emas, 0, 3.72, s * 1.2);
 }
+// Papan nama channel di gerbang desa, menghadap ke luar dan ke dalam.
+const PAPAN_GERBANG = [1, -1].map((s) => ({ lebar: 6, y: 4.25, z: s * 1.27, putar: s > 0 ? 0 : Math.PI }));
 
 const PUTAR_BALAI = 0.35;
 
@@ -864,6 +872,7 @@ export function buatDesa() {
   const bahanKaca = new THREE.MeshBasicMaterial({ vertexColors: true }); // jendela, bola lampu, dan api. Redup saat siang
 
   // 1. Benda diam: satu mesh untuk bangunan, satu untuk jendela yang menyala.
+  const merek = buatMerek();
   const p = new Perakit();
   const kaca = new Perakit();
   tanahDanJalan(p);
@@ -888,7 +897,11 @@ export function buatDesa() {
   grup.add(rimba.grup);
   p.di(0, 0);
   kaca.di(0, 0);
-  terminalDesa(p, kaca, { kotak, tabung, cakram });
+  const papanTerminal = terminalDesa(p, kaca, { kotak, tabung, cakram, merek });
+  for (const bentuk of [
+    papanTerminal, merek.papan(PAPAN_GERBANG, KAVLING.gerbang), merek.papan(merek.duaMuka(PAPAN_CERITA, 0.08), { ...KAVLING.cerita, putar: 0.45 }),
+    merek.papan([...papanGapura(merek, 42.6), ...papanGapura(merek, GAPURA_SELATAN)]),
+  ]) grup.add(new THREE.Mesh(bentuk, merek.bahan));
   p.di(0, 0);
   kaca.di(0, 0);
   for (const l of [...lampuDesa, ...LAMPU_RIMBA]) tiangLampu(p, kaca, l);
@@ -1301,11 +1314,11 @@ export function buatDesa() {
     }
     return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(posisi, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   }
-  const alatKota = { Perakit, kotak, tabung, cakram, atap, bahanWarna, bahanKaca, bahanSinar, WARNA, tiangLampu, musala, airMancur, bentukSinar };
+  const alatKota = { Perakit, kotak, tabung, cakram, atap, bahanWarna, bahanKaca, bahanSinar, WARNA, tiangLampu, musala, airMancur, bentukSinar, merek };
   const kota = buatKota(alatKota);
   const jalanRaya = buatJalanRaya(alatKota);
   const blok = buatBlok({
-    ...alatKota, dasar: dasarBlok, gapura,
+    ...alatKota, dasar: dasarBlok, gapura, papanGapura: (sisi) => papanGapura(merek, sisi === 'utara' ? 42.6 : GAPURA_SELATAN),
     bentukSinar: () => bentukSinar(LAMPU_JALAN.map((l) => ({ x: l.x - KAMPUNG.x, z: l.z - KAMPUNG.z }))),
     isiJalan, tamanAwal, pohon: POHON_KAMPUNG,
     umbul(p) {
@@ -1823,6 +1836,7 @@ export function buatDesa() {
     aturPusat,
     pakaiAir: blok.pakaiAir,
     jalanRaya,
+    merek,
     get rumahTampil() { return rumahTampil; },
     get blokSekitar() { return blok.sekitar.filter((b) => b.rinci); },
     aturPenduduk,

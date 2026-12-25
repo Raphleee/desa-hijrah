@@ -125,6 +125,7 @@ export async function muatData() {
         salat: { teks: terisi(salat?.teks) ? salat.teks : '', waktu: Array.isArray(salat?.waktu) ? salat.waktu.filter(terisi) : [] },
         namaChannel: terisi(isi?.namaChannel) ? isi.namaChannel : 'YouTube',
         tagline: terisi(isi?.tagline) ? isi.tagline : null,
+        sloganChannel: terisi(isi?.sloganChannel) ? isi.sloganChannel : '',
         linkChannel: linkYoutubeSah(isi?.linkChannel) ? isi.linkChannel : null,
         linkSaweria: linkSaweriaSah(isi?.linkSaweria) ? isi.linkSaweria : null,
         masalah,
@@ -266,6 +267,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   let sibuk = false; // menunggu jawaban server
   let jedaToast;
 
+  if (konfigurasi.namaChannel) document.getElementById('nama-channel').textContent = konfigurasi.namaChannel;
   if (konfigurasi.tagline) document.getElementById('tagline').textContent = konfigurasi.tagline;
 
   // Doa yang isinya belum lengkap tidak ditampilkan ke pengunjung.
@@ -701,7 +703,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   async function ajakTeman() {
     const url = document.querySelector('meta[property="og:url"]').content;
     try {
-      if (navigator.share) await navigator.share({ title: 'Desa Hijrah', text: 'Main bareng di Desa Hijrah, yuk. Kita bisa bertemu dan membangun desa bersama.', url });
+      if (navigator.share) await navigator.share({ title: `Desa Hijrah · ${konfigurasi.namaChannel}`, text: `Main bareng di Desa Hijrah dari ${konfigurasi.namaChannel}, yuk. Kita bisa bertemu dan membangun desa bersama.`, url });
       else {
         await navigator.clipboard.writeText(url);
         kabari('Alamat desa sudah disalin. Tempel di chat temanmu.');
@@ -1576,7 +1578,19 @@ export function buatUI({ data, progres, dunia, tetangga }) {
         el('div', { kelas: 'dua' },
           el('button', { type: 'button', kelas: 'pilih', klik: () => buka('masjid', false, 'musala0') }, 'Masjid Kota'),
           el('button', { type: 'button', kelas: 'pilih', klik: () => buka('lomba') }, 'Lomba Blok')),
+        el('button', { type: 'button', kelas: 'pilih lebar', id: 'ke-studio', klik: () => buka('studio') }, 'Studio Quran Bercerita'),
         tombolBis(),
+      ],
+    },
+
+    studio: {
+      judul: 'Studio Quran Bercerita',
+      isi: () => [
+        el('p', { kelas: 'pengantar' }, `Desa ini dibuat oleh channel ${konfigurasi.namaChannel}.${konfigurasi.sloganChannel ? ` ${konfigurasi.sloganChannel}.` : ''}`),
+        tombolSubscribe('subscribe-studio'),
+        el('p', { kelas: 'keterangan' }, 'Semua fitur desa tetap gratis, subscribe atau tidak.'),
+        video.baik.length > 0 && el('section', {}, el('h3', {}, 'Cerita terbaru'), daftarVideo(video.baik.slice(0, 3))),
+        !modeDaftar && el('button', { type: 'button', kelas: 'pilih lebar', klik: () => buka('cerita', false, 'studio') }, 'Semua cerita dan soalnya'),
       ],
     },
 
@@ -1962,7 +1976,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
     ['Hari ini', ['kegiatan', 'gerbang', 'warga', 'papan', 'proyek']],
     ['Rumah dan barang', ['desaku', 'rawat', 'tas', 'perabot', 'alat', 'atur']],
     ['Bekerja dan belanja', ['kerja', 'bengkel', 'pasar', 'lomba']],
-    ['Belajar', ['cerita', 'masjid', 'gua', 'kebun']],
+    ['Belajar', ['studio', 'cerita', 'masjid', 'gua', 'kebun']],
     ['Desa dan warga', ['obrolan', 'balai', 'kampung', 'kota', 'rimba', 'admin', 'dukung']],
   ];
   const bolehTampil = (p) => p && !p.hanya3D && (!p.khususWarga || warga()) && (!p.khususAdmin || tetangga.aku?.admin);
