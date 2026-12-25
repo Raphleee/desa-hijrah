@@ -163,6 +163,7 @@ export function buatTetangga(alamat) {
     lihatUsaha: () => minta('GET', 'usaha'),
     usaha: (aksi, isi) => minta('POST', 'usaha', { aksi, ...isi }),
 
+    video: () => minta('GET', 'video'),
     ruang: (blok, petak) => lihat(`ruang?k=${blok}&p=${petak}`),
     saran: (isi) => minta('POST', 'saran', { isi }),
     admin: (aksi, isi) => (aksi ? minta('POST', 'admin', { aksi, ...isi }) : minta('GET', 'admin')),

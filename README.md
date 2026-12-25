@@ -18,7 +18,14 @@ Untuk mencoba di HP pada Wi-Fi yang sama, cari "IPv4 Address" lewat `ipconfig`, 
 
 Semua isi ada di folder `data/`. Tidak perlu menyentuh kode.
 
-**Menambah video** (`data/video.json`). Hanya link `https` dari youtube.com atau youtu.be yang diterima.
+**Video baru masuk sendiri.** Setiap 20 menit server desa melihat daftar video publik channel di YouTube. Video baru muncul di Rumah Cerita, Papan Kabar, dan Studio tanpa mengubah berkas apa pun.
+
+- Channelnya ditentukan `idChannel` di `data/konfigurasi.json`. Tagar di judul dibuang.
+- Video yang dihapus atau disembunyikan ikut hilang dari desa.
+- Saat laptop mati, pengunjung lama melihat daftar terakhir yang diterimanya, dan pengunjung baru melihat isi `data/video.json`.
+- Soal tidak dibuat otomatis, karena harus diperiksa dulu dari sumbernya.
+
+**Menulis video sendiri** (`data/video.json`) hanya perlu untuk memberi `series`, memasangkan soal, atau merapikan judul. Hanya link `https` dari youtube.com atau youtu.be yang diterima.
 
 ```json
 { "id": "nuh-1", "judul": "Judul video", "youtubeUrl": "https://youtu.be/KODE", "tanggal": "2026-12-31", "series": "Kisah Nabi Nuh" }

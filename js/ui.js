@@ -1230,6 +1230,41 @@ export function buatUI({ data, progres, dunia, tetangga }) {
       jawaban.benar && pengingatDukung());
   }
 
+  /* Video baru dari channel masuk sendiri lewat server desa, tanpa mengubah data/video.json.
+     Yang sudah ditulis di video.json tidak digandakan. Daftar terakhir diingat untuk saat server mati. */
+  const KUNCI_VIDEO = 'desa-hijrah-video-v1';
+  const kodeYoutube = (url) => /(?:shorts\/|v=|youtu\.be\/|embed\/)([\w-]{11})/.exec(url)?.[1];
+  const videoTulisan = [...video.baik];
+  let videoDicek = 0;
+  function pasangVideo(otomatis) {
+    if (!Array.isArray(otomatis)) return false;
+    const ada = new Set(videoTulisan.map((v) => kodeYoutube(v.youtubeUrl)));
+    const baru = otomatis
+      .filter((v) => terisi(v?.judul) && linkYoutubeSah(v.youtubeUrl) && tanggalSah(v.tanggal) && kodeYoutube(v.youtubeUrl) && !ada.has(kodeYoutube(v.youtubeUrl)))
+      .map((v) => ({ id: `yt-${kodeYoutube(v.youtubeUrl)}`, judul: v.judul, youtubeUrl: v.youtubeUrl, tanggal: v.tanggal }));
+    const susunan = [...baru, ...videoTulisan].sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    const berubah = susunan.map((v) => v.id + v.judul).join() !== video.baik.map((v) => v.id + v.judul).join();
+    video.baik.splice(0, Infinity, ...susunan);
+    video.urut.splice(0, Infinity, ...video.urut.filter((v) => videoTulisan.includes(v)), ...baru);
+    return berubah;
+  }
+  async function cekVideo() {
+    if (Date.now() - videoDicek < 10 * 60e3) return;
+    videoDicek = Date.now();
+    try {
+      const { video: isi } = await tetangga.video();
+      if (!isi?.length) return;
+      const berubah = pasangVideo(isi);
+      try {
+        localStorage.setItem(KUNCI_VIDEO, JSON.stringify(isi));
+      } catch { /* tidak diingat, diambil lagi nanti */ }
+      if (berubah && (modeDaftar || (popup.open && ['cerita', 'studio', 'papan'].includes(panelAktif)))) gambar();
+    } catch { videoDicek = Date.now() - 9 * 60e3; /* server istirahat: dicoba lagi semenit kemudian */ }
+  }
+  try {
+    pasangVideo(JSON.parse(localStorage.getItem(KUNCI_VIDEO)));
+  } catch { /* belum ada atau rusak: memakai data/video.json */ }
+
   // Yang dicatat hanya "pernah dibuka". Web tidak bisa tahu videonya ditonton atau tidak.
   function daftarVideo(isi) {
     return el('ul', { kelas: 'video' }, isi.map((v) => el('li', {},
@@ -2032,6 +2067,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   }
 
   function buka(id, langsung = false, tempat = tempatPanel(id)) {
+    if (['cerita', 'studio', 'papan'].includes(id)) cekVideo();
     if (modeDaftar && !bolehTampil(panel[id])) return;
     usaha.hentikanKerja(true);
     arena.berhenti(true);
@@ -2160,6 +2196,7 @@ export function buatUI({ data, progres, dunia, tetangga }) {
   aturMode(modeDaftar);
   mulaiHari(true);
   muatKampung();
+  cekVideo();
 
   return { sampai, majuTugas, pindahBlok, antarPesanan: usaha.antarPesanan, arena: arena.lapor, petikBunga: arena.petik };
 }
